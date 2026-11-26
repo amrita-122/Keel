@@ -9,7 +9,6 @@ Plan: [session-0-report.md §8](session-0-report.md#8-phase-1-proposal) · tasks
 - First commit `a5df1da` on `main` (docs, CLAUDE.md, `.claude/`, `.gitignore`). Empty `.gitkeep` folders not committed.
 - T1.3 uv 0.13.10 checked. T1.4 Docker memory set to 8 GB by Amrita.
 - T1.5: pinned frappe_docker v4.2.0 and ERPNext v16.53.0.
-- P19: Docker Hub lists arm64 images (partial; native run confirmed when the bench starts).
 - `compose/live/env.example` and `compose/scratch/env.example` written (placeholders only). Amrita created both `.env` files.
 - T1.6: live bench running (`compose/bench.sh live`), site `harrison.localhost` at http://harrison.localhost:8080.
   P19 answered: native arm64 (frappe_docker forces amd64; `compose/keel-arm64.yaml` overrides it).
