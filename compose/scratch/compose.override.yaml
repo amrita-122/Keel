@@ -1,0 +1,33 @@
+# Scratch bench isolation (brief §7, isolation layer 1; CLAUDE.md: scratch sites have no egress).
+# Every ERPNext, MariaDB and Redis container is ONLY on `sealed`, an internal network with no route out.
+# The gateway is the single container on both networks. It publishes 127.0.0.1:${HTTP_PUBLISH_PORT}
+# (loopback only) and forwards to the frontend. The noproxy port override is not used for this bench.
+networks:
+  sealed:
+    internal: true
+  edge: {}
+
+x-sealed: &sealed
+  networks: [sealed]
+
+services:
+  configurator: *sealed
+  backend: *sealed
+  frontend: *sealed
+  websocket: *sealed
+  queue-short: *sealed
+  queue-long: *sealed
+  scheduler: *sealed
+  db: *sealed
+  redis-cache: *sealed
+  redis-queue: *sealed
+  gateway:
+    image: nginx:1.30.8-alpine
+    restart: unless-stopped
+    depends_on: [frontend]
+    volumes:
+      # Relative paths resolve against compose/frappe_docker/ (the first -f file), hence ../scratch/.
+      - ../scratch/gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:${HTTP_PUBLISH_PORT:-8081}:8080"
+    networks: [sealed, edge]

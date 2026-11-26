@@ -7,18 +7,21 @@ Plan: [session-0-report.md §8](session-0-report.md#8-phase-1-proposal) · tasks
 
 ## Done this session
 - First commit `a5df1da` on `main` (docs, CLAUDE.md, `.claude/`, `.gitignore`). Empty `.gitkeep` folders not committed.
-- T1.3 uv 0.13.10 checked. T1.4 Docker memory set to 8 GB by Amrita.
+- T1.3 uv 0.13.10 checked.
 - T1.5: pinned frappe_docker v4.2.0 and ERPNext v16.53.0.
 - `compose/live/env.example` and `compose/scratch/env.example` written (placeholders only). Amrita created both `.env` files.
 - T1.6: live bench running (`compose/bench.sh live`), site `harrison.localhost` at http://harrison.localhost:8080.
   P19 answered: native arm64 (frappe_docker forces amd64; `compose/keel-arm64.yaml` overrides it).
 
+- Setup wizard done on the third run (Town of Harrison, TOH, CAD, Standard with Numbers, FY 2026). Rows 1–10 of
+  [stage1-harrison-config-log.md](stage1-harrison-config-log.md). Docker memory 12.89 GiB (Amrita's choice).
+- T1.7: scratch bench sealed (no egress, verified by test), gateway on 127.0.0.1:8081, test site `scratch-test.localhost`.
+
 ## Waiting on Amrita
-1. Log in at http://harrison.localhost:8080 as Administrator and confirm it works.
-2. Check the Docker memory setting: Docker reports 12.89 GiB, not 8 GB.
+1. M1: read the ERPNext docs. 2. M2: configure Harrison and log every change. 3. M3: documents, any time.
 
 ## Next task
-T1.7: scratch bench on an internal network (no egress).
+T1.8: `erp/stage1/` probe project (uv, httpx, pytest).
 
 ## Risks
-- 8 GB for Docker may be tight for two benches plus Postgres. P18 measures it. Run the scratch bench only when needed.
+- Both benches use ~1.9 GiB idle out of 12.89 GiB. P18 measures the peak under load.

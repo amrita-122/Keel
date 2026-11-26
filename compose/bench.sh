@@ -21,9 +21,10 @@ files=(
   -f "$here/frappe_docker/compose.yaml"
   -f "$here/frappe_docker/overrides/compose.mariadb.yaml"
   -f "$here/frappe_docker/overrides/compose.redis.yaml"
-  -f "$here/frappe_docker/overrides/compose.noproxy.yaml"
   -f "$here/keel-arm64.yaml"
 )
+# Only the live bench publishes the frontend port directly. The scratch bench is reached through its gateway.
+[[ "$bench" == live ]] && files+=(-f "$here/frappe_docker/overrides/compose.noproxy.yaml")
 [[ -f "$here/$bench/compose.override.yaml" ]] && files+=(-f "$here/$bench/compose.override.yaml")
 
 compose() { docker compose --project-name "keel-$bench" --env-file "$env_file" "${files[@]}" "$@"; }

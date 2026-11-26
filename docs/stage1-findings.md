@@ -59,5 +59,7 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
   provinces francophones" (French account names) first, ahead of "Standard" and "Standard with Numbers", so it is easy to
   pick by default. Seen 2026-11-25: Company "Town of Harrison" was created with it (280 accounts, e.g. "Comptes
   fournisseurs - TOH"). Source: `erpnext/public/js/setup_wizard.js` `load_chart_of_accounts` → `get_charts_for_country(country, with_standard=True)`.
+- **Compose relative paths** resolve against the first `-f` file's folder (`compose/frappe_docker/`), not the override's.
+  A wrong bind-mount path makes Docker create an empty folder at that path silently. Seen 2026-11-25 (gateway.conf).
 - **Setup wizard is not saved until the last button.** Nothing is written (no Company, `setup_complete = 0`) until the
   final step is submitted. Seen 2026-11-25 in the frontend access log.
