@@ -1,6 +1,6 @@
 # Tasks: Phase 1 (brief stage 1: ERPNext by hand, prove the use case)
 
-**Status: proposed, not approved.** The proposal is in [session-0-report.md §8](session-0-report.md#8-phase-1-proposal).
+**Status: approved 2026-11-25, in progress.** The proposal is in [session-0-report.md §8](session-0-report.md#8-phase-1-proposal).
 This file covers the current phase only. Update it after each task with actual results.
 
 Legend: **[MANUAL – Amrita]** = you do it by hand. **[MANUAL – never generated]** = you write it, and Claude never drafts,
@@ -10,11 +10,11 @@ All probes and scenarios run only against the local Harrison site or local scrat
 ## A. Repo and environment
 | id | Task | Who | Status |
 |---|---|---|---|
-| T1.1 | Extend the root `.gitignore` (today it holds only `.DS_store`) with `.env` and `.env.*`, ERP backups and frappe `sites/`. `docs/.gitignore` already ignores the PDF (D-03). Name the committed example file `env.example`, because `.env.*` is denied to Claude's Read. First commit after you review the diff | Claude, your OK to commit | todo |
-| T1.2 | Create branch `stage-1-erpnext` | Claude | todo |
-| T1.3 | Install uv; check uv provides Python 3.12 or 3.13 ([setup-guide.md](setup-guide.md)) | **[MANUAL – Amrita]** (install), Claude verifies | todo |
-| T1.4 | Set the Docker Desktop memory limit (Settings → Resources) | **[MANUAL – Amrita]** | todo |
-| T1.5 | Verify the current frappe_docker release and the ERPNext v16 image tag on their release pages; confirm the images are arm64; record both in stage1-findings | Claude | todo |
+| T1.1 | Extend the root `.gitignore` (today it holds only `.DS_store`) with `.env` and `.env.*`, ERP backups and frappe `sites/`. `docs/.gitignore` already ignores the PDF (D-03). Name the committed example file `env.example`, because `.env.*` is denied to Claude's Read. First commit after you review the diff | Claude, your OK to commit | done: commit a5df1da on main |
+| T1.2 | Create branch `stage-1-erpnext` | Claude | done |
+| T1.3 | Install uv; check uv provides Python 3.12 or 3.13 ([setup-guide.md](setup-guide.md)) | **[MANUAL – Amrita]** (install), Claude verifies | done: uv 0.13.10. Python 3.13 not installed yet; uv fetches it at T1.8 |
+| T1.4 | Set the Docker Desktop memory limit (Settings → Resources) | **[MANUAL – Amrita]** | done by Amrita: 8 GB (brief recommends 16 GB host RAM; P18 will show whether 8 GB for Docker is enough) |
+| T1.5 | Verify the current frappe_docker release and the ERPNext v16 image tag on their release pages; confirm the images are arm64; record both in stage1-findings | Claude | done: frappe_docker v4.2.0, ERPNext v16.53.0 (the pair v4.2.0 ships); arm64 in manifest |
 | T1.6 | Live bench: Compose project in `compose/live/` from the pinned frappe_docker files; create site `harrison.localhost`; admin password only in a local `.env` that is never committed and never read by Claude | Claude writes files; **[MANUAL – Amrita]** sets the password | todo |
 | T1.7 | Scratch bench: second Compose project in `compose/scratch/` on an `internal: true` network with its own MariaDB and Redis | Claude | todo |
 | T1.8 | Minimal `erp/stage1/` probe project (uv, httpx, pytest) for stage-1 scripts only; not a Keel package | Claude | todo |
@@ -54,7 +54,7 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 | P16 | 16 Native temporary delegation | todo |
 | P17 | 17 Concurrent edit of the same workflow | todo |
 | P18 | 18 Peak memory with ERPNext, one scratch site, Postgres and Keel (Keel = a placeholder container until it exists; say so) | todo |
-| P19 | 19 arm64 images: **do first, before T1.6** | todo |
+| P19 | 19 arm64 images: **do first, before T1.6** | partial: arm64 published; native run confirmed at T1.6 |
 | P20 | 20 How a live backup is taken and copied out, with which access; any narrow-credential API path | todo |
 | P21 | 21 Minimal read-only role; any whitelisted method that writes with read rights | todo |
 | P22 | 22 §9 expected outcomes (below-threshold approval path, zero or negative amounts, duplicate invoices) | todo |

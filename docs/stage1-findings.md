@@ -4,8 +4,8 @@ The output of stage 1 (brief §20). Each answer either confirms the design or be
 Every answer must cite its evidence: a probe script or scenario id, plus the ERPNext and Frappe versions it ran on.
 Unverified answers stay **open**.
 
-Environment the answers apply to (fill in during Phase 1): ERPNext `—` · Frappe `—` · frappe_docker tag `—` ·
-host `Apple M5, 24 GB, macOS 27.0` · image architecture `—`.
+Environment the answers apply to (fill in during Phase 1): ERPNext `v16.53.0` (pinned, not yet run) · Frappe `—` · frappe_docker tag `v4.2.0` ·
+host `Apple M5, 24 GB, macOS 27.0` · image architecture `arm64 in manifest; native run not yet confirmed`.
 
 ## Checklist (brief §20, verbatim)
 
@@ -42,7 +42,7 @@ Approved 2026-11-24 (D-11). The reasons are in [architecture-review.md](architec
 
 | # | Question | Answer | Evidence (script / scenario id) | Date | Status |
 |---|---|---|---|---|---|
-| 19 | Do the pinned frappe_docker / ERPNext v16 images run natively on arm64 (Apple M5)? If not, what does emulation cost in clone time and memory? (A-21, **answer first**) | | | | open |
+| 19 | Do the pinned frappe_docker / ERPNext v16 images run natively on arm64 (Apple M5)? If not, what does emulation cost in clone time and memory? (A-21, **answer first**) | Partly. Docker Hub lists amd64 **and arm64** images for every v16 tag from v16.35.0 to v16.60.0, including v16.53.0. Not yet confirmed: that the containers actually run as arm64 (check `docker image inspect --format '{{.Architecture}}'` at T1.6). Emulation cost: not needed if confirmed | Docker Hub tags API, 2026-11-25 | 2026-11-25 | partial |
 | 20 | How is a live-site backup taken and copied out, with which access (container exec, bench CLI, API), and is there a narrow-credential ERPNext API path for it? (A-04, informs the D-06 helper) | | | | open |
 | 21 | What is the minimal role that can read Workflow, Budget, Role Permission, Server Script, Property Setter, Custom Field, Error Log and Version without System Manager, and can that role write through any whitelisted method? (A-10) | | | | open |
 | 22 | §9 expected outcomes: how a below-threshold PO reaches "approved" under a workflow; whether zero or negative amounts are rejected on a PO; which setting governs duplicate supplier invoices. (A-12) | | | | open |
