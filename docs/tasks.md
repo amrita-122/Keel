@@ -1,0 +1,76 @@
+# Tasks: Phase 1 (brief stage 1: ERPNext by hand, prove the use case)
+
+**Status: proposed, not approved.** The proposal is in [session-0-report.md §8](session-0-report.md#8-phase-1-proposal).
+This file covers the current phase only. Update it after each task with actual results.
+
+Legend: **[MANUAL – Amrita]** = you do it by hand. **[MANUAL – never generated]** = you write it, and Claude never drafts,
+edits or suggests its content (workflow.md). Unmarked = Claude does it with you, inside the approved plan.
+All probes and scenarios run only against the local Harrison site or local scratch sites. None runs against anything else.
+
+## A. Repo and environment
+| id | Task | Who | Status |
+|---|---|---|---|
+| T1.1 | Extend the root `.gitignore` (today it holds only `.DS_store`) with `.env` and `.env.*`, ERP backups and frappe `sites/`. `docs/.gitignore` already ignores the PDF (D-03). Name the committed example file `env.example`, because `.env.*` is denied to Claude's Read. First commit after you review the diff | Claude, your OK to commit | todo |
+| T1.2 | Create branch `stage-1-erpnext` | Claude | todo |
+| T1.3 | Install uv; check uv provides Python 3.12 or 3.13 ([setup-guide.md](setup-guide.md)) | **[MANUAL – Amrita]** (install), Claude verifies | todo |
+| T1.4 | Set the Docker Desktop memory limit (Settings → Resources) | **[MANUAL – Amrita]** | todo |
+| T1.5 | Verify the current frappe_docker release and the ERPNext v16 image tag on their release pages; confirm the images are arm64; record both in stage1-findings | Claude | todo |
+| T1.6 | Live bench: Compose project in `compose/live/` from the pinned frappe_docker files; create site `harrison.localhost`; admin password only in a local `.env` that is never committed and never read by Claude | Claude writes files; **[MANUAL – Amrita]** sets the password | todo |
+| T1.7 | Scratch bench: second Compose project in `compose/scratch/` on an `internal: true` network with its own MariaDB and Redis | Claude | todo |
+| T1.8 | Minimal `erp/stage1/` probe project (uv, httpx, pytest) for stage-1 scripts only; not a Keel package | Claude | todo |
+
+## B. Hand configuration and documents
+| id | Task | Who | Status |
+|---|---|---|---|
+| M1 | Read ERPNext accounting and buying docs (cost centre, budget, workflow, role permissions, accounting dimensions, purchase cycle) | **[MANUAL – Amrita]** | todo |
+| M2 | Configure Harrison by hand in the UI: company, fiscal year, cost centres, Fund accounting dimension, budgets with Stop, PO approval workflow with amount thresholds, roles. Log every doctype and field you touch in `docs/stage1-harrison-config-log.md` | **[MANUAL – Amrita]** | todo |
+| M3 | Write the Town of Harrison document set the way a real municipality would: budget spreadsheet (departments, about 40 accounts), 3-tier approval matrix, procurement policy text with a few examples → `bench/cases/001/` | **[MANUAL – never generated]** | todo |
+| M4 | Acceptance examples for case 001 (structured rows with their source, brief §6) | **[MANUAL – never generated]** | todo |
+| M5 | Gold requirements and gold outcomes for case 001 (brief §14, ADR 0005). Write after Phase 2 fixes the requirements schema, so gold never needs converting; finish before Phase 4 starts. Not a Phase 1 exit criterion | **[MANUAL – never generated]** | todo (after Phase 2) |
+| M6 | Plant the Slice 1 mismatch: set the workflow threshold to $5,000 while the matrix says $2,500 | **[MANUAL – Amrita]** | todo |
+| M7 | Write 2–4 variant document sets for the extraction eval (`bench/cases/002…`): the same kind of municipality documents with different layouts, headings and wording, at least one with a contradiction between documents and one with an easily misread threshold (brief §14 misinterpretation cases). Can start any time | **[MANUAL – never generated]** | todo |
+| M8 | Gold requirements for each variant case (ADR 0005). Same timing as M5 | **[MANUAL – never generated]** | todo (after Phase 2) |
+
+## C. Stage-1 checklist probes
+One probe per row of [stage1-findings.md](stage1-findings.md). Each probe is a script or a pytest test in `erp/stage1/`,
+plus a recorded answer with evidence id and versions. Where the probe is a UI observation, record the steps.
+| id | Checklist row | Status |
+|---|---|---|
+| P01 | 1 Clone time: empty site, and a site with a few thousand transactions (a tiny seed script, not `keel_sim`) | todo |
+| P02 | 2 What is recorded on a budget Stop or a validation error | todo |
+| P03 | 3 Stale `modified` rejected over REST? | todo |
+| P04 | 4 Budget against the Fund dimension | todo |
+| P05 | 5 Fund dimension mandatory on every GL entry | todo |
+| P06 | 6 Workflow transition forbids self-approval | todo |
+| P07 | 7 Track Changes on Budget and Workflow | todo |
+| P08 | 8 Company setup over the API | todo |
+| P09 | 9 Workflow approval shapes (amount conditions, parallel approvers) | todo |
+| P10 | 10 Stages where a budget Stop applies | todo |
+| P11 | 11 Rename API on Cost Center and other managed doctypes | todo |
+| P12 | 12 Disable email and pause the scheduler on one site after restore | todo |
+| P13 | 13 Workflow transitions via API; documents in a removed state | todo |
+| P14 | 14 The five evidence states: where recorded, and whether they can be told apart | todo |
+| P15 | 15 Budget checks at MR/PO; budgets per fund | todo |
+| P16 | 16 Native temporary delegation | todo |
+| P17 | 17 Concurrent edit of the same workflow | todo |
+| P18 | 18 Peak memory with ERPNext, one scratch site, Postgres and Keel (Keel = a placeholder container until it exists; say so) | todo |
+| P19 | 19 arm64 images: **do first, before T1.6** | todo |
+| P20 | 20 How a live backup is taken and copied out, with which access; any narrow-credential API path | todo |
+| P21 | 21 Minimal read-only role; any whitelisted method that writes with read rights | todo |
+| P22 | 22 §9 expected outcomes (below-threshold approval path, zero or negative amounts, duplicate invoices) | todo |
+
+## D. Hand-written scenarios (stage-1 "done when")
+| id | Scenario | Status |
+|---|---|---|
+| S1 | A requester submits an over-budget PO and it is blocked (the first scenario, brief §18) | todo |
+| S2 | PO below, exactly at, and above the threshold route as configured | todo |
+| S3 | A requester cannot approve their own PO (if P06 shows it is configurable) | todo |
+| S4 | The planted Slice 1 mismatch is observable: a $3,000 PO does not route to the manager | todo |
+
+## E. Close the phase
+| id | Task | Status |
+|---|---|---|
+| C1 | Every stage1-findings row answered with evidence, or explicitly marked unknown with the reason | todo |
+| C2 | Each answer that changes the design → an item in pending-decisions.md (not edited into the brief) | todo |
+| C3 | Write `docs/phase-reports/phase-1.md` | todo |
+| C4 | Update status.md; present the Phase 2 proposal and wait | todo |

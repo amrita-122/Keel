@@ -1,0 +1,58 @@
+# Stage-1 findings
+
+The output of stage 1 (brief §20). Each answer either confirms the design or becomes a decision in brief §19 via an ADR.
+Every answer must cite its evidence: a probe script or scenario id, plus the ERPNext and Frappe versions it ran on.
+Unverified answers stay **open**.
+
+Environment the answers apply to (fill in during Phase 1): ERPNext `—` · Frappe `—` · frappe_docker tag `—` ·
+host `Apple M5, 24 GB, macOS 27.0` · image architecture `—`.
+
+## Checklist (brief §20, verbatim)
+
+| # | Question | Answer | Evidence (script / scenario id) | Date | Status |
+|---|---|---|---|---|---|
+| 1 | How long a backup-restore clone takes, for an empty site and one with a few thousand transactions. | | | | open |
+| 2 | What v16 records when a submission is blocked by a budget Stop or a validation error (Error Log, draft, nothing). | | | | open |
+| 3 | Whether a save is rejected when the document's modified is stale. | | | | open |
+| 4 | Whether a Budget can be set against an accounting dimension (fund), or only cost centre and project. | | | | open |
+| 5 | Whether the fund dimension can be mandatory on every GL entry. | | | | open |
+| 6 | Whether a workflow transition can forbid self-approval. | | | | open |
+| 7 | Whether Track Changes can be switched on for Budget and Workflow so version history exists. | | | | open |
+| 8 | Whether company setup for a new client site can be automated over the API. | | | | open |
+| 9 | Which approval shapes Workflow supports natively (amount conditions, parallel approvers). | | | | open |
+| 10 | At which stages a budget Stop applies (Material Request, Purchase Order, actual expense). | | | | open |
+| 11 | Whether the Frappe rename API works for Cost Center and other managed doctypes, and what it updates. | | | | open |
+| 12 | How to disable outgoing email and pause the scheduler on one site after a restore. | | | | open |
+| 13 | How workflow transitions are triggered over the API, and what happens to documents sitting in a state that is removed. | | | | open |
+| 14 | For each of the five evidence states (never submitted, awaiting approval, rejected by an approver, blocked by budget, technical failure), where ERPNext records it, and whether the states can be told apart. | | | | open |
+| 15 | Whether budget checks can apply at Material Request and Purchase Order stage, and whether budgets can be set per fund. | | | | open |
+| 16 | Whether temporary delegation of approval authority exists natively. | | | | open |
+| 17 | How a concurrent edit behaves (two sessions saving the same workflow). | | | | open |
+| 18 | Peak memory with ERPNext, one scratch site, Postgres and Keel running together. | | | | open |
+
+Stage-1 "done when" also requires two results (brief §18 stage 1). Record them here:
+
+| Item | Result | Evidence | Status |
+|---|---|---|---|
+| Hand-written scenarios pass on the hand-built Harrison site | | | open |
+| The planted Slice 1 mismatch ($5,000 workflow vs $2,500 matrix) is observable | | | open |
+
+## Additions approved after session 0
+Approved 2026-11-24 (D-11). The reasons are in [architecture-review.md](architecture-review.md) under the A-ids given.
+
+| # | Question | Answer | Evidence (script / scenario id) | Date | Status |
+|---|---|---|---|---|---|
+| 19 | Do the pinned frappe_docker / ERPNext v16 images run natively on arm64 (Apple M5)? If not, what does emulation cost in clone time and memory? (A-21, **answer first**) | | | | open |
+| 20 | How is a live-site backup taken and copied out, with which access (container exec, bench CLI, API), and is there a narrow-credential ERPNext API path for it? (A-04, informs the D-06 helper) | | | | open |
+| 21 | What is the minimal role that can read Workflow, Budget, Role Permission, Server Script, Property Setter, Custom Field, Error Log and Version without System Manager, and can that role write through any whitelisted method? (A-10) | | | | open |
+| 22 | §9 expected outcomes: how a below-threshold PO reaches "approved" under a workflow; whether zero or negative amounts are rejected on a PO; which setting governs duplicate supplier invoices. (A-12) | | | | open |
+
+## Native limitations found
+None recorded yet. Format: limitation · how it was observed (evidence id) · effect on the design · ADR if any.
+
+## Custom Frappe functionality required
+None recorded yet. Format: need · why native is insufficient (evidence id) · proposed component (for example
+`keel_evidence`) · ADR.
+
+## Gotchas (feed into the knowledge corpus, brief §10)
+None recorded yet.

@@ -1,0 +1,28 @@
+# macOS
+.DS_Store
+
+# Secrets: real values live only in local .env files. The committed template is env.example.
+.env
+.env.*
+*.pem
+secrets/
+
+# ERPNext / Frappe site data and backups (may contain passwords, keys, DB dumps)
+sites/
+**/site_config.json
+**/common_site_config.json
+*.sql
+*.sql.gz
+*-backup*/
+backups/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.pyright/
+
+# Claude Code personal settings
+.claude/settings.local.json
