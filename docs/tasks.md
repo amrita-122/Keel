@@ -13,9 +13,9 @@ All probes and scenarios run only against the local Harrison site or local scrat
 | T1.1 | Extend the root `.gitignore` (today it holds only `.DS_store`) with `.env` and `.env.*`, ERP backups and frappe `sites/`. `docs/.gitignore` already ignores the PDF (D-03). Name the committed example file `env.example`, because `.env.*` is denied to Claude's Read. First commit after you review the diff | Claude, your OK to commit | done: commit a5df1da on main |
 | T1.2 | Create branch `stage-1-erpnext` | Claude | done |
 | T1.3 | Install uv; check uv provides Python 3.12 or 3.13 ([setup-guide.md](setup-guide.md)) | **[MANUAL – Amrita]** (install), Claude verifies | done: uv 0.13.10. Python 3.13 not installed yet; uv fetches it at T1.8 |
-| T1.4 | Set the Docker Desktop memory limit (Settings → Resources) | **[MANUAL – Amrita]** | done by Amrita: 8 GB (brief recommends 16 GB host RAM; P18 will show whether 8 GB for Docker is enough) |
+| T1.4 | Set the Docker Desktop memory limit (Settings → Resources) | **[MANUAL – Amrita]** | done by Amrita (8 GB set); Docker reports 12.89 GiB, so check the setting was applied |
 | T1.5 | Verify the current frappe_docker release and the ERPNext v16 image tag on their release pages; confirm the images are arm64; record both in stage1-findings | Claude | done: frappe_docker v4.2.0, ERPNext v16.53.0 (the pair v4.2.0 ships); arm64 in manifest |
-| T1.6 | Live bench: Compose project in `compose/live/` from the pinned frappe_docker files; create site `harrison.localhost`; admin password only in a local `.env` that is never committed and never read by Claude | Claude writes files; **[MANUAL – Amrita]** sets the password | todo |
+| T1.6 | Live bench: Compose project in `compose/live/` from the pinned frappe_docker files; create site `harrison.localhost`; admin password only in a local `.env` that is never committed and never read by Claude | Claude writes files; **[MANUAL – Amrita]** sets the password | done: `compose/bench.sh live`, site harrison.localhost created in ~24 s, ping OK, login page 200. Idle memory ~0.8 GiB. Scheduler disabled (new-site default) |
 | T1.7 | Scratch bench: second Compose project in `compose/scratch/` on an `internal: true` network with its own MariaDB and Redis | Claude | todo |
 | T1.8 | Minimal `erp/stage1/` probe project (uv, httpx, pytest) for stage-1 scripts only; not a Keel package | Claude | todo |
 
@@ -54,7 +54,7 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 | P16 | 16 Native temporary delegation | todo |
 | P17 | 17 Concurrent edit of the same workflow | todo |
 | P18 | 18 Peak memory with ERPNext, one scratch site, Postgres and Keel (Keel = a placeholder container until it exists; say so) | todo |
-| P19 | 19 arm64 images: **do first, before T1.6** | partial: arm64 published; native run confirmed at T1.6 |
+| P19 | 19 arm64 images: **do first, before T1.6** | done: native arm64 (see stage1-findings row 19) |
 | P20 | 20 How a live backup is taken and copied out, with which access; any narrow-credential API path | todo |
 | P21 | 21 Minimal read-only role; any whitelisted method that writes with read rights | todo |
 | P22 | 22 §9 expected outcomes (below-threshold approval path, zero or negative amounts, duplicate invoices) | todo |

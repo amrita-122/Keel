@@ -1,0 +1,17 @@
+# Run the published arm64 ERPNext images natively on Apple Silicon.
+# frappe_docker v4.2.0 compose.yaml pins every ERPNext service to linux/amd64, which would force emulation.
+services:
+  configurator:
+    platform: linux/arm64
+  backend:
+    platform: linux/arm64
+  frontend:
+    platform: linux/arm64
+  websocket:
+    platform: linux/arm64
+  queue-short:
+    platform: linux/arm64
+  queue-long:
+    platform: linux/arm64
+  scheduler:
+    platform: linux/arm64
