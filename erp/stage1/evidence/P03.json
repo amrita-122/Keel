@@ -1,0 +1,27 @@
+{
+  "evidence_id": "P03@20261127T061935Z",
+  "checklist_row": 3,
+  "question": "Whether a save is rejected when the document's modified is stale.",
+  "answer": "Yes, when the client sends it: PUT /api/resource with a stale `modified` is rejected (HTTP 417, TimestampMismatchError) and nothing is changed. A PUT that omits `modified` is accepted (last write wins), so compare-and-set only works if Keel always sends `modified`.",
+  "site": "scratch-test.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "doctype": "ToDo",
+    "A_update_without_modified": {
+      "status": 200,
+      "modified_changed": true
+    },
+    "B_update_with_stale_modified": {
+      "status": 417,
+      "exc_type": "TimestampMismatchError",
+      "description_after": "p03 second writer"
+    },
+    "C_update_with_current_modified": {
+      "status": 200,
+      "exc_type": null
+    }
+  }
+}

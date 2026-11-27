@@ -17,7 +17,7 @@ All probes and scenarios run only against the local Harrison site or local scrat
 | T1.5 | Verify the current frappe_docker release and the ERPNext v16 image tag on their release pages; confirm the images are arm64; record both in stage1-findings | Claude | done: frappe_docker v4.2.0, ERPNext v16.53.0 (the pair v4.2.0 ships); arm64 in manifest |
 | T1.6 | Live bench: Compose project in `compose/live/` from the pinned frappe_docker files; create site `harrison.localhost`; admin password only in a local `.env` that is never committed and never read by Claude | Claude writes files; **[MANUAL – Amrita]** sets the password | done: `compose/bench.sh live`, site harrison.localhost created in ~24 s, ping OK, login page 200. Idle memory ~0.8 GiB. Scheduler disabled (new-site default) |
 | T1.7 | Scratch bench: second Compose project in `compose/scratch/` on an `internal: true` network with its own MariaDB and Redis | Claude | done: `compose/bench.sh scratch`. All ERPNext/DB/Redis containers only on an `internal: true` network; nginx gateway on 127.0.0.1:8081 is the only way in. Verified 2026-11-25: Mac → scratch-test.localhost ping OK; backend, queue-long, scheduler cannot reach 1.1.1.1:443, 8.8.8.8:53 or DNS; cannot resolve live containers; gateway egress open (control); live/scratch passwords differ. Memory: live 1.33 GiB, scratch 0.58 GiB |
-| T1.8 | Minimal `erp/stage1/` probe project (uv, httpx, pytest) for stage-1 scripts only; not a Keel package | Claude | todo |
+| T1.8 | Minimal `erp/stage1/` probe project (uv, httpx, pytest) for stage-1 scripts only; not a Keel package | Claude | done: `erp/stage1/` (Python 3.13.18, httpx 0.28.1, pytest 9.2.0). Client refuses anything but loopback:8081 with scratch credentials (8 negative tests). Run: `cd erp/stage1 && uv run pytest` |
 
 ## B. Hand configuration and documents
 | id | Task | Who | Status |
@@ -39,7 +39,7 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 |---|---|---|
 | P01 | 1 Clone time: empty site, and a site with a few thousand transactions (a tiny seed script, not `keel_sim`) | todo |
 | P02 | 2 What is recorded on a budget Stop or a validation error | todo |
-| P03 | 3 Stale `modified` rejected over REST? | todo |
+| P03 | 3 Stale `modified` rejected over REST? | partial: generic answer yes-if-sent; Budget/Workflow re-check pending |
 | P04 | 4 Budget against the Fund dimension | todo |
 | P05 | 5 Fund dimension mandatory on every GL entry | todo |
 | P06 | 6 Workflow transition forbids self-approval | todo |

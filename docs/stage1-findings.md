@@ -13,7 +13,7 @@ host `Apple M5, 24 GB, macOS 27.0` · image architecture `arm64, runs natively (
 |---|---|---|---|---|---|
 | 1 | How long a backup-restore clone takes, for an empty site and one with a few thousand transactions. | | | | open |
 | 2 | What v16 records when a submission is blocked by a budget Stop or a validation error (Error Log, draft, nothing). | | | | open |
-| 3 | Whether a save is rejected when the document's modified is stale. | | | | open |
+| 3 | Whether a save is rejected when the document's modified is stale. | **Yes, if the client sends `modified`.** PUT `/api/resource/<doctype>/<name>` with a stale `modified` → HTTP 417 `TimestampMismatchError`, nothing changed. A PUT **without** `modified` is accepted (last write wins). So Keel's compare-and-set must always send `modified`. Shown on ToDo (generic Document.save). Budget (submittable) and Workflow still to re-check once Harrison config is on scratch | `erp/stage1/probes/test_p03_stale_modified.py`, `evidence/P03.json` | 2026-11-26 | partial |
 | 4 | Whether a Budget can be set against an accounting dimension (fund), or only cost centre and project. | | | | open |
 | 5 | Whether the fund dimension can be mandatory on every GL entry. | | | | open |
 | 6 | Whether a workflow transition can forbid self-approval. | | | | open |

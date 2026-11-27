@@ -17,11 +17,13 @@ Plan: [session-0-report.md §8](session-0-report.md#8-phase-1-proposal) · tasks
   [stage1-harrison-config-log.md](stage1-harrison-config-log.md). Docker memory 12.89 GiB (Amrita's choice).
 - T1.7: scratch bench sealed (no egress, verified by test), gateway on 127.0.0.1:8081, test site `scratch-test.localhost`.
 
+- T1.8: probe project `erp/stage1/`, guard tests 8/8. P03 (row 3) partial: stale `modified` rejected (417) only when sent.
+
 ## Waiting on Amrita
 1. M1: read the ERPNext docs. 2. M2: configure Harrison and log every change. 3. M3: documents, any time.
 
 ## Next task
-T1.8: `erp/stage1/` probe project (uv, httpx, pytest).
+Probes that need no Harrison config: P12 (email/scheduler on one site), P01 empty-site clone time, P20 backup access.
 
 ## Risks
 - Both benches use ~1.9 GiB idle out of 12.89 GiB. P18 measures the peak under load.
