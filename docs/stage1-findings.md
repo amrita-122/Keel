@@ -64,5 +64,7 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
 - **Budget monthly distribution rounding:** an amount distributed equally over 12 months gives `budget_distribution_total`
   2000.004 for 2000 (and 5000.004 for 5000), not the exact amount. Seen 2026-11-27 on BUDGET-00000001/3. Effect on
   Stop at the exact limit: unknown, to probe with S2.
+- **Workflow save does not check reachability.** v16 saved and activated `PO order` with no transition out of Draft and
+  no approval path below 5000 (config log rows 31–33). An audit has to check state reachability itself. Seen 2026-11-27.
 - **Setup wizard is not saved until the last button.** Nothing is written (no Company, `setup_complete = 0`) until the
   final step is submitted. Seen 2026-11-25 in the frontend access log.
