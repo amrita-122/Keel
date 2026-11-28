@@ -61,5 +61,8 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
   fournisseurs - TOH"). Source: `erpnext/public/js/setup_wizard.js` `load_chart_of_accounts` → `get_charts_for_country(country, with_standard=True)`.
 - **Compose relative paths** resolve against the first `-f` file's folder (`compose/frappe_docker/`), not the override's.
   A wrong bind-mount path makes Docker create an empty folder at that path silently. Seen 2026-11-25 (gateway.conf).
+- **Budget monthly distribution rounding:** an amount distributed equally over 12 months gives `budget_distribution_total`
+  2000.004 for 2000 (and 5000.004 for 5000), not the exact amount. Seen 2026-11-27 on BUDGET-00000001/3. Effect on
+  Stop at the exact limit: unknown, to probe with S2.
 - **Setup wizard is not saved until the last button.** Nothing is written (no Company, `setup_complete = 0`) until the
   final step is submitted. Seen 2026-11-25 in the frontend access log.

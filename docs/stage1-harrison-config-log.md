@@ -8,7 +8,8 @@ Format: one row per change. "Screen" is the page or wizard step. "Doctype / fiel
 (`/app/<doctype>/<name>`) or in the field's tooltip. Write "unknown" rather than guessing.
 
 Rows 1–10 were read back from the site by Claude on 2026-11-25 (`frappe.get_all` / `get_single`, read-only) after the
-third wizard run. Two earlier runs were discarded by dropping the site: the first picked the French Canadian chart, the second
+third wizard run. Rows 11–25 were made by Amrita in the UI on 2026-11-27 and read back by Claude the same day
+(`frappe.get_doc`, `Version`, read-only). ⚠ marks a setting that looks unintended and needs Amrita's decision. Two earlier runs were discarded by dropping the site: the first picked the French Canadian chart, the second
 saved the company name in lowercase (see stage1-findings, Gotchas).
 
 | # | Date | Screen | Doctype / record | Field | Value set | Notes |
@@ -23,4 +24,18 @@ saved the company name in lowercase (see stage1-findings, Gotchas).
 | 8 | 2026-11-25 | Setup wizard | Fiscal Year `2026` | year_start_date, year_end_date | 2026-01-01, 2026-12-31 | Create FY 2027 before dates pass 2026-12-31 (task M2a) |
 | 9 | 2026-11-25 | Setup wizard (automatic) | Cost Center | — | `Town of Harrison - TOH` (group) → `Main - TOH` | Created by the wizard, not chosen |
 | 10 | 2026-11-25 | Setup wizard (automatic) | Company | default_payable_account, round_off_account | `2110 - Creditors - TOH`, `5212 - Round Off - TOH` | Created by the wizard. Also 5 warehouses |
-| 11 | | | | | | Amrita: next rows from here (M2) |
+| 11 | 2026-11-27 | Role Profile | Role Profile `Employee` | roles (Has Role) | Employee | |
+| 12 | 2026-11-27 | User | User `amrita@harrison.example` | full_name, role_profiles | Amrita, [Employee] | ⚠ The user's own `roles` table is empty; only the profile is set. Unverified whether v16 applies profile roles at login |
+| 13 | 2026-11-27 | Cost Center Tree | Cost Center `Sales - TOH` | cost_center_name, parent_cost_center, is_group | Sales, Town of Harrison - TOH, 0 | ⚠ Sales and Marketing match ERPNext's default Departments, not a town's |
+| 14 | 2026-11-27 | Cost Center Tree | Cost Center `Accounting - TOH` | same | Accounting, Town of Harrison - TOH, 0 | |
+| 15 | 2026-11-27 | Cost Center Tree | Cost Center `Marketing - TOH` | same | Marketing, Town of Harrison - TOH, 0 | ⚠ see row 13 |
+| 16 | 2026-11-27 | Cost Center Tree | Cost Center `Human Resource - TOH` | same | Human Resource, Town of Harrison - TOH, 0 | |
+| 17 | 2026-11-27 | Cost Center Tree | Cost Center `All departments - TOH` | same | All departments, Town of Harrison - TOH, **0 (leaf)** | ⚠ Named like a group, but it is a leaf, so nothing can sit under it |
+| 18 | (unknown) | Cost Center Tree | Cost Center `Main - TOH` | is_group | 1 (the wizard created it as 0) | ⚠ No Version row, so when and how it changed is unknown. Company default cost_center still points to it, and a group cannot take postings |
+| 19 | 2026-11-27 | Accounting Dimension | Accounting Dimension `Accounting Dimension Filter` | document_type, label, fieldname | Accounting Dimension Filter, Accounting Dimension Filter, accounting_dimension_filter | ⚠ **Not a Fund dimension.** It points at ERPNext's internal "Accounting Dimension Filter" doctype. A Fund dimension needs a doctype that holds fund names |
+| 20 | 2026-11-27 | Budget | Budget `BUDGET-00000001` (submitted) | budget_against, cost_center, account, from/to_fiscal_year, budget_amount, distribution_frequency | Cost Center, Sales - TOH, 5111 - Cost of Goods Sold - TOH, 2026/2026, 2000, Monthly (equal) | Annual: **Stop** on MR, PO and actual. Monthly accumulated: Warn. `budget_distribution_total` = 2000.004 (rounding) |
+| 21 | 2026-11-27 | Budget | Budget `BUDGET-00000002` (submitted) | same | Cost Center, Marketing - TOH, 5204 - Entertainment Expenses - TOH, 2026, 1500, Monthly | Same actions as row 20 |
+| 22 | 2026-11-27 | Budget | Budget `BUDGET-00000003` (submitted) | same | Cost Center, Human Resource - TOH, 5201 - Administrative Expenses - TOH, 2026, 5000, Monthly | Same actions. Total 5000.004 |
+| 23 | 2026-11-27 | Budget | Budget `BUDGET-00000004` (submitted) | same | Cost Center, Accounting - TOH, 5118 - Expenses Included In Valuation - TOH, 2026, 3600, Monthly | ⚠ 5118 is a stock-valuation system account, not a department expense account. Same actions |
+| 24 | — | Workflow | — | — | none yet | Workflow States Pending/Approved/Rejected and Actions Approve/Reject/Review exist, but they are ERPNext defaults, not created by Amrita |
+| 25 | — | Role | — | — | no custom roles | All 48 roles are ERPNext standard |
