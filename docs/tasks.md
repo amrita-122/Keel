@@ -38,20 +38,20 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 | id | Checklist row | Status |
 |---|---|---|
 | P01 | 1 Clone time: empty site, and a site with a few thousand transactions (a tiny seed script, not `keel_sim`) | partial: 14.1 s for config-only site; thousands-of-transactions case pending |
-| P02 | 2 What is recorded on a budget Stop or a validation error | done (budget case) |
+| P02 | 2 What is recorded on a budget Stop or a validation error | done (budget case): pytest `test_p10_budget.py`; validation-error case untested |
 | P03 | 3 Stale `modified` rejected over REST? | partial: generic answer yes-if-sent; Budget/Workflow re-check pending |
-| P04 | 4 Budget against the Fund dimension | partial |
-| P05 | 5 Fund dimension mandatory on every GL entry | todo |
-| P06 | 6 Workflow transition forbids self-approval | partial: self-approval flag untested |
+| P04 | 4 Budget against the Fund dimension | done: pytest `test_p10_budget.py` (submit + enforce on JE and item-level PO fund) |
+| P05 | 5 Fund dimension mandatory on every GL entry | done: pytest `test_p10_budget.py` (mandatory_for_pl) |
+| P06 | 6 Workflow transition forbids self-approval | done: pytest `test_p06_self_approval.py`; bypass found → D-15 |
 | P07 | 7 Track Changes on Budget and Workflow | todo |
 | P08 | 8 Company setup over the API | todo |
-| P09 | 9 Workflow approval shapes (amount conditions, parallel approvers) | done |
-| P10 | 10 Stages where a budget Stop applies | partial: actual-expense stage untested |
+| P09 | 9 Workflow approval shapes (amount conditions, parallel approvers) | done: pytest `test_p09_routing.py` |
+| P10 | 10 Stages where a budget Stop applies | done: pytest `test_p10_budget.py` (MR, PO, Journal Entry) |
 | P11 | 11 Rename API on Cost Center and other managed doctypes | todo |
 | P12 | 12 Disable email and pause the scheduler on one site after restore | done (row 12) |
 | P13 | 13 Workflow transitions via API; documents in a removed state | todo |
 | P14 | 14 The five evidence states: where recorded, and whether they can be told apart | todo |
-| P15 | 15 Budget checks at MR/PO; budgets per fund | done (stages); fund partial |
+| P15 | 15 Budget checks at MR/PO; budgets per fund | done: pytest `test_p10_budget.py` |
 | P16 | 16 Native temporary delegation | todo |
 | P17 | 17 Concurrent edit of the same workflow | todo |
 | P18 | 18 Peak memory with ERPNext, one scratch site, Postgres and Keel (Keel = a placeholder container until it exists; say so) | todo |
@@ -63,9 +63,9 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 ## D. Hand-written scenarios (stage-1 "done when")
 | id | Scenario | Status |
 |---|---|---|
-| S1 | A requester submits an over-budget PO and it is blocked (the first scenario, brief §18) | todo |
-| S2 | PO below, exactly at, and above the threshold route as configured | observed on clone (3000/5000/6000), to turn into a pytest scenario |
-| S3 | A requester cannot approve their own PO (if P06 shows it is configurable) | todo |
+| S1 | A requester submits an over-budget PO and it is blocked (the first scenario, brief §18) | passes as a probe on a plain clone after D-14 (`test_s1_…` in `test_p10_budget.py`); not yet a `keel_scenarios` scenario |
+| S2 | PO below, exactly at, and above the threshold route as configured | passes as a probe (`test_p09_routing.py`: 3000, 4999.99, 5000, 6000) |
+| S3 | A requester cannot approve their own PO (if P06 shows it is configurable) | via workflow: yes (P06). Via direct submit: **no**, any user can (D-15) |
 | S4 | The planted Slice 1 mismatch is observable: a $3,000 PO does not route to the manager | todo |
 
 ## E. Close the phase

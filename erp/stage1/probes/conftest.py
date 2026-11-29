@@ -53,3 +53,9 @@ def masters(admin: httpx.Client) -> dict[str, str]:
     ensure("Item", "PROBE-SVC", {"item_code": "PROBE-SVC", "item_name": "Probe service", "item_group": "All Item Groups",
                                  "is_stock_item": 0, "stock_uom": "Nos"})
     return {"supplier": "Probe Supplier", "item": "PROBE-SVC"}
+
+
+@pytest.fixture(scope="session")
+def cfg_users(users: dict[str, httpx.Client], masters: dict[str, str]) -> tuple[dict[str, httpx.Client], str, str]:
+    """(user clients, item, supplier) for PO probes."""
+    return users, masters["item"], masters["supplier"]

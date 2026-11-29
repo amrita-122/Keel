@@ -1,0 +1,175 @@
+{
+  "evidence_id": "P06@20261129T223622Z",
+  "checklist_row": 6,
+  "question": "Whether a workflow transition can forbid self-approval (and who else can approve what they should not).",
+  "answer": "allow_self_approval=0 on Approve/Reject makes apply_workflow refuse the PO's creator ('Self approval is not allowed'), including when someone else submitted it. It must stay 1 on Submit for Approval, or creators cannot submit. Live has 1 everywhere, so an approver can approve their own PO. The flag does not cover other write paths: any user with Purchase Order submit permission (Purchase User, so every Harrison user) can submit a Draft or Pending PO directly (frappe.client.submit or PUT docstatus=1); ERPNext sets it to Approved with no approver, no tier check and no Workflow comment. An owner-approver can also PUT workflow_state=Approved (state Approved, docstatus 0). Budget Stop still applies on the direct submit. After approval, Accounts Manager can raise the amount through Update Items without re-approval.",
+  "site": "harrison-probe.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "live_flags": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "requester_approves_own": [
+      417,
+      "WorkflowTransitionError",
+      [
+        "Not a valid Workflow Action"
+      ]
+    ],
+    "head_approves_own_3000_live_flags": [
+      200,
+      [
+        "Approved",
+        1,
+        3000.0
+      ]
+    ],
+    "flag_0_on_submit_transition": [
+      417,
+      "ValidationError",
+      [
+        "Self approval is not allowed"
+      ]
+    ],
+    "flag_0_on_approve_reject": {
+      "flags": [
+        [
+          "Draft",
+          "Submit for Approval",
+          1
+        ],
+        [
+          "Pending",
+          "Approve",
+          0
+        ],
+        [
+          "Pending",
+          "Approve",
+          0
+        ],
+        [
+          "Pending",
+          "Reject",
+          0
+        ],
+        [
+          "Pending",
+          "Reject",
+          0
+        ]
+      ],
+      "head_Approve_own_3000": [
+        417,
+        [
+          "Self approval is not allowed"
+        ]
+      ],
+      "head_Reject_own_3000": [
+        417,
+        [
+          "Self approval is not allowed"
+        ]
+      ],
+      "finance_approve_own_7000": [
+        417,
+        [
+          "Self approval is not allowed"
+        ]
+      ],
+      "head_approve_own_PO_submitted_by_requester": [
+        417,
+        [
+          "Self approval is not allowed"
+        ]
+      ],
+      "head_approve_requester_3000": 200,
+      "head_bulk_approve_own": {
+        "http": 200,
+        "state_after": [
+          "Pending",
+          0,
+          3000.0
+        ],
+        "messages": [],
+        "error_log_rows_added": 1
+      }
+    },
+    "direct_submit_bypass": {
+      "requester_client_submit_own_9000_draft": [
+        200,
+        [
+          "Approved",
+          1,
+          9000.0
+        ],
+        "workflow comments: 0"
+      ],
+      "requester_PUT_docstatus_1_own_draft": [
+        200,
+        [
+          "Approved",
+          1,
+          9000.0
+        ]
+      ],
+      "requester_PUT_workflow_state_Approved": [
+        417,
+        "WorkflowPermissionError",
+        [
+          "Workflow State transition not allowed from Draft to Approved"
+        ]
+      ],
+      "head_client_submit_requester_9000_pending_tier_bypass": [
+        200,
+        [
+          "Approved",
+          1,
+          9000.0
+        ]
+      ],
+      "head_PUT_workflow_state_Approved_own_pending_flag_0": [
+        200,
+        [
+          "Approved",
+          0,
+          3000.0
+        ]
+      ],
+      "requester_client_submit_6000_vs_HR_budget_5000": [
+        417,
+        "BudgetError"
+      ]
+    },
+    "update_items_after_approval": {
+      "requester_raises_to_9000": [
+        417,
+        [
+          "You are not allowed to update as per the conditions set in PO order Workflow."
+        ]
+      ],
+      "head_raises_to_9000": [
+        417,
+        [
+          "You are not allowed to update as per the conditions set in PO order Workflow."
+        ]
+      ],
+      "finance_raises_head_approved_3000_to_9000": [
+        200,
+        [
+          "Approved",
+          1,
+          9000.0
+        ],
+        "workflow comments: ['Approved', 'Pending']"
+      ]
+    }
+  }
+}

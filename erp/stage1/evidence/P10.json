@@ -1,0 +1,80 @@
+{
+  "evidence_id": "P10@20261129T223623Z",
+  "checklist_row": 10,
+  "question": "At which stages a budget Stop applies (MR, PO, actual expense); what is recorded on a Stop (row 2); budgets per fund (rows 4, 15); fund mandatory on GL (row 5).",
+  "answer": "With applicable_on_* on, annual Stop blocks at all three stages: PO approval (417 BudgetError, PO stays Pending/docstatus 0, no Error Log row, nothing stored), MR submit (counts committed POs), and actual expense (Journal Entry submit). A Budget against the Fund dimension submits and is enforced on a Journal Entry line and on a PO whose item row carries the fund; the PO header fund is not copied to the item rows over REST, so a header-only fund PO is not checked. Fund mandatory for P&L (Accounting Dimension dimension_defaults.mandatory_for_pl) rejects a Journal Entry without a fund; a PO without a fund is still accepted (a PO makes no GL entry).",
+  "site": "harrison-probe.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "S1_PO_6000_vs_HR_5000": {
+      "http": 417,
+      "exc": "BudgetError",
+      "message": [
+        "Annual Budget for Account 5201 - Administrative Expenses - TOH against Cost Center: Human Resource - TOH is $ 5,000.00. It will be exceeded by $ 1,000.00"
+      ],
+      "state_after": [
+        "Pending",
+        0,
+        6000.0
+      ],
+      "rows_added": {
+        "error_log": 0,
+        "workflow_comments": 0
+      }
+    },
+    "PO_4000_HR_approved_then_MR_3000": {
+      "http": 417,
+      "exc": "BudgetError",
+      "message": [
+        "Item rates have been updated based on the selected Buying Price List Standard Buying"
+      ]
+    },
+    "JE_on_Accounting_3600": {
+      "4000": [
+        417,
+        "BudgetError"
+      ],
+      "3000": 200,
+      "then 1000": [
+        417,
+        "BudgetError"
+      ]
+    },
+    "fund_budget": {
+      "name": "BUDGET-00000009",
+      "docstatus": 1,
+      "budget_against": "Fund",
+      "fund": "General Fund",
+      "budget_amount": 1000.0,
+      "budget_distribution_total": 999.996
+    },
+    "fund": {
+      "PO_header_fund_copied_to_items": false,
+      "PO_1200_item_fund_vs_1000": [
+        417,
+        "BudgetError",
+        [
+          "Annual Budget for Account 5201 - Administrative Expenses - TOH against Fund: General Fund is $ 1,000.00. It will be exceeded by $ 200.00"
+        ]
+      ],
+      "JE_1500_with_fund": [
+        417,
+        "BudgetError"
+      ],
+      "JE_1500_without_fund": 200
+    },
+    "fund_mandatory_for_pl": {
+      "JE_without_fund": [
+        417,
+        [
+          "Accounting Dimension Fund is required for 'Profit and Loss' account 5201 - Administrative Expenses - TOH."
+        ]
+      ],
+      "JE_with_fund": 200,
+      "PO_without_fund_submit_for_approval": 200
+    }
+  }
+}
