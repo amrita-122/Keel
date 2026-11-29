@@ -65,3 +65,11 @@ rows as hand-built.
 | 40 | 2026-11-29 | (script) | Workflow `PO order` → states | state / doc_status / allow_edit | Draft 0 Purchase User; Pending 0 Purchase Manager; Approved 1 Accounts Manager; Rejected **0** Purchase Manager | send_email kept as Amrita set it (1) |
 | 41 | 2026-11-29 | (script) | Workflow `PO order` → transitions; Workflow Action Master `Submit for Approval` (new) | state → action → next_state, allowed, condition | Draft → Submit for Approval → Pending, Purchase User · Pending → Approve → Approved, Purchase Manager, `doc.grand_total < 5000` · Pending → Approve → Approved, Accounts Manager, `doc.grand_total >= 5000` · Pending → Reject → Rejected, Purchase Manager · same for Accounts Manager | $5,000 is the planted Slice 1 mismatch (the matrix will say $2,500). `allow_self_approval` = 1 on every transition (default, not changed; checklist row 6). Two tiers only, so a third tier comes from Amrita's matrix (M3) |
 | 42 | 2026-11-29 | (script, Claude) | User `dept.head@…`, `finance@…` | roles | + Purchase User | Fixes Claude's own row 39: approvers could not open POs or Items (clone probe). Tested on a clone first |
+
+Row 43 was made **by Claude on 2026-11-29 after Amrita approved D-14** ("fix it on live"), with
+`erp/stage1/config/d14_budget_checks.py` run by `erp/stage1/config/run_in_site.sh live harrison.localhost … --live-write`.
+Tested first on clone `harrison-d14.localhost`; a second run on live changed nothing. Read back afterwards.
+
+| # | Date | Screen | Doctype / record | Field | Value set | Notes |
+|---|---|---|---|---|---|---|
+| 43 | 2026-11-29 | (script, Claude; same as the "Revise Budget" button) | Budget `BUDGET-00000001`, `-02`, `-03`, `-04-1` → cancelled; revised as `BUDGET-00000005` (Sales), `-06` (Marketing), `-07` (Human Resource), `-08` (Accounting), submitted, `revision_of` set | applicable_on_material_request, applicable_on_purchase_order | 1, 1 (were 0, 0) | D-14. Amounts, accounts, monthly distribution (incl. the 2000.004 / 5000.004 rounding) and Amrita's actions (annual Stop, monthly Warn on MR, PO and actual) unchanged |
