@@ -1,26 +1,28 @@
 # Status
 
-Updated: 2026-11-29 (session 1)
+Updated: 2026-11-29 (end of session 1, handover)
 
 **Current phase:** Phase 1 (brief stage 1), approved 2026-11-25, in progress on branch `stage-1-erpnext`.
-Plan: [session-0-report.md §8](session-0-report.md#8-phase-1-proposal) · tasks: [tasks.md](tasks.md) (per-task results).
+Plan: [session-0-report.md §8](session-0-report.md#8-phase-1-proposal) · per-task results: [tasks.md](tasks.md) ·
+answers: [stage1-findings.md](stage1-findings.md) · live config: [stage1-harrison-config-log.md](stage1-harrison-config-log.md).
 
 ## Built and verified
-- Live bench `compose/bench.sh live`, site `harrison.localhost:8080`. ERPNext 16.53.0 / Frappe 16.55.1, native arm64 (row 19).
-- Scratch bench `compose/bench.sh scratch`, sealed (no egress, verified), gateway 127.0.0.1:8081, site `scratch-test.localhost`.
-- Probe project `erp/stage1/` (`uv run pytest`: 9 passed). Row 3 partial: stale `modified` rejected only when sent.
-- Clone live → scratch: `erp/stage1/clone_live_to_scratch.sh <name>.localhost`, 14.1 s. Rows 12 and 20 answered, row 1 partial.
-- Harrison config: see [stage1-harrison-config-log.md](stage1-harrison-config-log.md). Rows 38–41 (Fund repair, 3 test users,
-  PO workflow) were done by Claude at Amrita's request, not by hand.
-- 2026-11-29: the live `.env` lost its settings (text pasted over them). Amrita recreated it, and the DB root and
-  Administrator passwords were reset to match (`compose/reset-db-root.sh`, proven on scratch first).
+- Live bench `compose/bench.sh live` → `harrison.localhost:8080` (ERPNext 16.53.0 / Frappe 16.55.1, native arm64).
+- Scratch bench `compose/bench.sh scratch` → 127.0.0.1:8081 only, no egress (verified).
+- Clone live → scratch with hygiene: `erp/stage1/clone_live_to_scratch.sh <name>.localhost` (14 s; live admin password → 401).
+- Probes: `cd erp/stage1 && uv run pytest` (guard + P03). Workflow/budget results come from `erp/stage1/explore/*.py`
+  (exploratory, **not yet pytest assertions**).
+- Checklist rows answered: 2 (budget case), 9, 12, 15 (stages), 19, 20. Partial: 1, 3, 4, 6, 10. Open: 5, 7, 8, 11, 13, 14, 16–18, 21, 22.
+- Harrison config rows 38–42 were done by Claude at Amrita's request, not by hand.
 
 ## Waiting on Amrita
-- M3: Harrison documents (budget sheet, approval matrix with $2,500, policy). Third tier and more funds come from it.
+- **D-14** in [pending-decisions.md](pending-decisions.md): live budgets never stop a PO. Fix on live, or keep as a defect?
+- M3: Harrison documents (approval matrix with $2,500). M2a: FY 2027 before 2026-12-31.
 
-## Next task
-P01 second half (seed a few thousand transactions on a clone), then P06/P09/P13/P02/P10/P15 on `harrison-clone.localhost`.
+## Next tasks (new session)
+1. Turn `explore/workflow_routing.py` and `budget_stop.py` into pytest probes with evidence (rows 2, 6, 9, 10, 15).
+2. Self-approval with `allow_self_approval = 0` (row 6); actual-expense Stop (row 10); Fund budget submit and enforce (rows 4, 5).
+3. Rows 13, 14, 7, 11, 17, 21, 22, then P01 with seeded transactions and P18 peak memory. Scenarios S1–S4.
 
 ## Risks
-- Both benches use ~1.9 GiB idle out of 12.89 GiB. P18 measures the peak.
-- FY 2026 ends 2026-12-31 (task M2a).
+- ~1.9 GiB idle of 12.89 GiB. Rollback does not undo DocType DDL (Gotchas). `.env` files are only on this Mac.

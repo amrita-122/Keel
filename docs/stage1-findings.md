@@ -12,20 +12,20 @@ host `Apple M5, 24 GB, macOS 27.0` · image architecture `arm64, runs natively (
 | # | Question | Answer | Evidence (script / scenario id) | Date | Status |
 |---|---|---|---|---|---|
 | 1 | How long a backup-restore clone takes, for an empty site and one with a few thousand transactions. | **Partly.** Config-only Harrison (1.08 MB gzipped SQL): **14.1 s** end to end on the scratch bench: live `bench backup` 1.1 s, copy 0.1 s, empty site 6.4 s, restore 3.5 s, hygiene 2.7 s. Not yet measured: a site with a few thousand transactions (needs a seed on a scratch clone, never on live) | `erp/stage1/clone_live_to_scratch.sh`, `evidence/clone-harrison-clone.json` | 2026-11-29 | partial |
-| 2 | What v16 records when a submission is blocked by a budget Stop or a validation error (Error Log, draft, nothing). | | | | open |
+| 2 | What v16 records when a submission is blocked by a budget Stop or a validation error (Error Log, draft, nothing). | **Nothing is stored.** Approving a PO over a Stop budget returns HTTP 417 `BudgetError` to the caller only. The PO stays in its previous workflow state (Pending, docstatus 0), and 0 Error Log rows are added. Validation-error case not separately tested | `erp/stage1/explore/*.py`, `evidence/workflow-budget-20261129.json` | 2026-11-29 | answered (budget case) |
 | 3 | Whether a save is rejected when the document's modified is stale. | **Yes, if the client sends `modified`.** PUT `/api/resource/<doctype>/<name>` with a stale `modified` → HTTP 417 `TimestampMismatchError`, nothing changed. A PUT **without** `modified` is accepted (last write wins). So Keel's compare-and-set must always send `modified`. Shown on ToDo (generic Document.save). Budget (submittable) and Workflow still to re-check once Harrison config is on scratch | `erp/stage1/probes/test_p03_stale_modified.py`, `evidence/P03.json` | 2026-11-26 | partial |
-| 4 | Whether a Budget can be set against an accounting dimension (fund), or only cost centre and project. | | | | open |
+| 4 | Whether a Budget can be set against an accounting dimension (fund), or only cost centre and project. | **Partly.** A Budget with `budget_against = "Fund"` (an accounting dimension) can be created (draft), although DocField options list only Cost Center and Project. Submit and enforcement not yet tested | `erp/stage1/explore/*.py`, `evidence/workflow-budget-20261129.json` | 2026-11-29 | partial |
 | 5 | Whether the fund dimension can be mandatory on every GL entry. | | | | open |
-| 6 | Whether a workflow transition can forbid self-approval. | | | | open |
+| 6 | Whether a workflow transition can forbid self-approval. | **Partly.** A user without the transition's role is refused (417 `Not a valid Workflow Action`). Every transition has `allow_self_approval` (default 1). Whether setting it to 0 stops an owner who holds the approver role is not yet tested | `erp/stage1/explore/*.py`, `evidence/workflow-budget-20261129.json` | 2026-11-29 | partial |
 | 7 | Whether Track Changes can be switched on for Budget and Workflow so version history exists. | | | | open |
 | 8 | Whether company setup for a new client site can be automated over the API. | | | | open |
-| 9 | Which approval shapes Workflow supports natively (amount conditions, parallel approvers). | | | | open |
-| 10 | At which stages a budget Stop applies (Material Request, Purchase Order, actual expense). | | | | open |
+| 9 | Which approval shapes Workflow supports natively (amount conditions, parallel approvers). | **Amount conditions: yes.** Transition `condition` (Python expression on `doc`) routes correctly: 3000 → Purchase Manager only, 5000 and 6000 → Accounts Manager only (`>= 5000` is inclusive). Parallel or multi-approver: no native support seen in Workflow (one transition = one actor). Not probed further | `erp/stage1/explore/*.py`, `evidence/workflow-budget-20261129.json` | 2026-11-29 | answered |
+| 10 | At which stages a budget Stop applies (Material Request, Purchase Order, actual expense). | **MR and PO: yes; actual expense: not yet tested.** Each stage needs its own `applicable_on_*` checkbox. `action_if_annual_budget_exceeded_on_po = Stop` alone does nothing while `applicable_on_purchase_order = 0` (all four live budgets). With it on: PO approval blocked; MR blocked and the check counts committed POs ("collectively") | `erp/stage1/explore/*.py`, `evidence/workflow-budget-20261129.json` | 2026-11-29 | partial |
 | 11 | Whether the Frappe rename API works for Cost Center and other managed doctypes, and what it updates. | | | | open |
 | 12 | How to disable outgoing email and pause the scheduler on one site after a restore. | **Yes, per site.** Email: site config `mute_emails=1` (`frappe.are_emails_muted()`) plus DB default `suspend_email_queue=1` (checked in `email/queue.py` and `EmailQueue.can_send_now`). Scheduler: `bench --site X scheduler disable` (System Settings `enable_scheduler`, stored **in the DB**, so restore overwrites it and it must be set after) plus `scheduler pause` (site config `pause_scheduler`, survives a restore). On the clone, a `frappe.sendmail(now=True)` stayed `Not Sent` after `flush()`. Caveat: the clone also has no Email Account and no egress, so this run does not isolate the effect of the mute flag alone | `clone_live_to_scratch.sh` (hygiene step), `evidence/clone-harrison-clone.json`, mail probe 2026-11-29 | 2026-11-29 | answered |
 | 13 | How workflow transitions are triggered over the API, and what happens to documents sitting in a state that is removed. | | | | open |
 | 14 | For each of the five evidence states (never submitted, awaiting approval, rejected by an approver, blocked by budget, technical failure), where ERPNext records it, and whether the states can be told apart. | | | | open |
-| 15 | Whether budget checks can apply at Material Request and Purchase Order stage, and whether budgets can be set per fund. | | | | open |
+| 15 | Whether budget checks can apply at Material Request and Purchase Order stage, and whether budgets can be set per fund. | **Yes at MR and PO, when the `applicable_on_material_request` / `applicable_on_purchase_order` checkboxes are on.** Source rule (`budget.py:175`): MR requires PO and actual also on, and PO requires actual. Per fund: see row 4 | `erp/stage1/explore/*.py`, `evidence/workflow-budget-20261129.json` | 2026-11-29 | answered (stage) / partial (fund) |
 | 16 | Whether temporary delegation of approval authority exists natively. | | | | open |
 | 17 | How a concurrent edit behaves (two sessions saving the same workflow). | | | | open |
 | 18 | Peak memory with ERPNext, one scratch site, Postgres and Keel running together. | | | | open |
@@ -48,7 +48,10 @@ Approved 2026-11-24 (D-11). The reasons are in [architecture-review.md](architec
 | 22 | §9 expected outcomes: how a below-threshold PO reaches "approved" under a workflow; whether zero or negative amounts are rejected on a PO; which setting governs duplicate supplier invoices. (A-12) | | | | open |
 
 ## Native limitations found
-None recorded yet. Format: limitation · how it was observed (evidence id) · effect on the design · ADR if any.
+- **Budget-blocked and awaiting-approval POs look identical in stored data** (both Pending, docstatus 0, no Error
+  Log row). Affects row 14 and Investigate (brief §9): Keel needs its own record of the attempt or the HTTP error. evidence/workflow-budget-20261129.json.
+
+Format: limitation · how it was observed (evidence id) · effect on the design · ADR if any.
 
 ## Custom Frappe functionality required
 None recorded yet. Format: need · why native is insufficient (evidence id) · proposed component (for example
@@ -74,5 +77,9 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
 - **`bench restore` needs an existing site** in v16, although its help mentions creating one. Create an empty
   frappe-only site first. The restored DB keeps live users' password hashes, so the clone script resets
   Administrator and deletes every other password and API secret (live Administrator password → 401 on the clone).
+- **Budget "Stop" needs the matching applicable checkbox.** `action_if_annual_budget_exceeded_on_po = Stop` is ignored while
+  `applicable_on_purchase_order = 0`. All four live Harrison budgets are like this (2026-11-29), so no PO is ever stopped.
+- **Approver roles need document access too.** In v16, Accounts Manager has no Purchase Order access and Purchase Manager
+  cannot read Item, so `apply_workflow` fails with PermissionError. Fixed by also giving Purchase User (config log row 42).
 - **Setup wizard is not saved until the last button.** Nothing is written (no Company, `setup_complete = 0`) until the
   final step is submitted. Seen 2026-11-25 in the frontend access log.

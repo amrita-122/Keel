@@ -74,6 +74,17 @@ def connect(site: str = "scratch-test.localhost", base_url: str = f"http://127.0
     return client
 
 
+def connect_as(user: str, password: str, site: str, base_url: str = f"http://127.0.0.1:{SCRATCH_PORT}") -> httpx.Client:
+    """Log in as a test user on a scratch site (same guard as connect)."""
+    ScratchTarget(base_url=base_url, site=site, env_file=SCRATCH_ENV).check()
+    client = httpx.Client(base_url=base_url, headers={"Host": site}, timeout=TIMEOUT)
+    resp = client.post("/api/method/login", data={"usr": user, "pwd": password})
+    if resp.status_code != 200:
+        client.close()
+        raise ProbeError(f"login as {user} on {site} failed: HTTP {resp.status_code}")
+    return client
+
+
 def versions(client: httpx.Client) -> dict[str, str]:
     resp = client.get("/api/method/frappe.utils.change_log.get_versions")
     resp.raise_for_status()

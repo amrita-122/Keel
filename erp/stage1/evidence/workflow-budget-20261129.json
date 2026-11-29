@@ -1,0 +1,18 @@
+{
+  "evidence_id": "workflow-budget@20261129",
+  "probes": ["P02", "P04", "P06", "P09", "P10", "P15"],
+  "site": "harrison-probe.localhost (fresh clone of live, scratch bench)",
+  "versions": {"frappe": "16.55.1", "erpnext": "16.53.0"},
+  "scripts": ["erp/stage1/explore/workflow_routing.py", "erp/stage1/explore/budget_stop.py"],
+  "note": "Exploratory runs. Output copied from the session transcript, not yet pytest assertions.",
+  "observations": {
+    "requester_approves_own_PO": "417 WorkflowTransitionError 'Not a valid Workflow Action'",
+    "approvers_with_only_Accounts_Manager_or_Purchase_Manager": "403 PermissionError (no Purchase Order access / no Item read)",
+    "routing_after_adding_Purchase_User": {"3000": "head 200 Approved; finance 417", "5000": "finance 200 Approved; head 417", "6000": "finance 200 Approved; head 417"},
+    "live_budgets_applicable_on_purchase_order": "0 on all four, so PO Stop is never checked; 3000+5000+6000 approved against Accounting 3600",
+    "PO_6000_vs_HR_budget_5000_with_PO_check_on": "approve -> 417 BudgetError; PO stays Pending, docstatus 0; Error Log rows added 0",
+    "PO_4000_HR": "approved",
+    "MR_3000_HR_after_PO_4000": "417 BudgetError, annual budget 'collectively' exceeded (counts committed PO)",
+    "Budget_budget_against_Fund": "created as draft BUDGET-00000005 (DocField options list only Cost Center, Project); enforcement untested"
+  }
+}

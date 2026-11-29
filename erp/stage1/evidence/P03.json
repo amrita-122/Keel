@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P03@20261129T062151Z",
+  "evidence_id": "P03@20261129T220814Z",
   "checklist_row": 3,
   "question": "Whether a save is rejected when the document's modified is stale.",
   "answer": "Yes, when the client sends it: PUT /api/resource with a stale `modified` is rejected (HTTP 417, TimestampMismatchError) and nothing is changed. A PUT that omits `modified` is accepted (last write wins), so compare-and-set only works if Keel always sends `modified`.",

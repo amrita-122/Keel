@@ -9,10 +9,12 @@ planted $5,000 threshold from the brief. Her approval matrix (M3) decides any fu
 import frappe
 
 REQUESTER, LOWER, HIGHER = "Purchase User", "Purchase Manager", "Accounts Manager"
+# Approvers also need Purchase User: in v16, Accounts Manager has no Purchase Order access and Purchase Manager
+# cannot read Item, so apply_workflow fails for them with PermissionError (probe on clone, 2026-11-29).
 USERS = [
-    ("requester@harrison.example", "Harrison", "Requester", REQUESTER),
-    ("dept.head@harrison.example", "Department", "Head", LOWER),
-    ("finance@harrison.example", "Finance", "Manager", HIGHER),
+    ("requester@harrison.example", "Harrison", "Requester", [REQUESTER]),
+    ("dept.head@harrison.example", "Department", "Head", [LOWER, REQUESTER]),
+    ("finance@harrison.example", "Finance", "Manager", [HIGHER, REQUESTER]),
 ]
 done: list[str] = []
 
@@ -77,16 +79,17 @@ def _repair_fund_doctype() -> None:
 
 
 def _users() -> None:
-    for email, first, last, role in USERS:
+    for email, first, last, roles in USERS:
         if not frappe.db.exists("User", email):
             u = frappe.get_doc({"doctype": "User", "email": email, "first_name": first, "last_name": last,
                                 "user_type": "System User", "send_welcome_email": 0, "enabled": 1})
             u.insert()
             done.append(f"created User {email} (no password set)")
         u = frappe.get_doc("User", email)
-        if role not in {r.role for r in u.roles}:
-            u.add_roles(role)
-            done.append(f"gave {email} role {role}")
+        missing = [r for r in roles if r not in {x.role for x in u.roles}]
+        if missing:
+            u.add_roles(*missing)
+            done.append(f"gave {email} roles {missing}")
 
 
 def _workflow() -> None:
