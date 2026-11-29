@@ -46,4 +46,21 @@ saved the company name in lowercase (see stage1-findings, Gotchas).
 | 30 | 2026-11-27 | Accounting Dimension | Accounting Dimension `General Fund` | document_type, fieldname | General Fund, general_fund | Adds a `general_fund` Custom Field to PO, Sales Order, Payment Request and many other doctypes. ⚠ Mandatory-on-GL not set (row 5 of findings) |
 | 31 | 2026-11-27 | Workflow | Workflow `PO order` | document_type, is_active, workflow_state_field | Purchase Order, 1, workflow_state | |
 | 32 | 2026-11-27 | Workflow | `PO order` → states | state / doc_status / allow_edit | Draft 0 Accounts Manager; Pending 0 Accounts Manager; Approved 1 Accounts Manager; Rejected **2** Accounts Manager | Workflow State `Draft` was created new. send_email=1 on all (no email account, so nothing is sent) |
-| 33 | 2026-11-27 | Workflow | `PO order` → transitions | state → action → next_state, allowed, condition | Pending → Approve → Approved, Accounts Manager, `doc.grand_total >= 5000` | ⚠ Only transition. See the problems listed for Amrita on 2026-11-27 |
+| 33 | 2026-11-27 | Workflow | `PO order` → transitions (superseded by row 40) | state → action → next_state, allowed, condition | Pending → Approve → Approved, Accounts Manager, `doc.grand_total >= 5000` | ⚠ Only transition. See the problems listed for Amrita on 2026-11-27 |
+| 34 | 2026-11-28 | Accounting Dimension, DocType | `General Fund` (both) | — | **deleted** by Amrita | Deleted Document log 00:00 and 00:03 |
+| 35 | 2026-11-28 | DocType (new) | DocType `Fund` (custom, module Accounts) | field `section_break_ni9e` labelled "Fund Name" (Data, reqd, unique); autoname `fund_name` | — | By Amrita. The field kept the internal name from when it was a Section Break, and autoname pointed at a field that did not exist, so the record got id `k4gm12s8q7`. Repaired in row 38 |
+| 36 | 2026-11-28 | Accounting Dimension | Accounting Dimension `Fund` | document_type, fieldname | Fund, fund | By Amrita. Adds Link field `fund` (options Fund) to Purchase Order and other doctypes |
+| 37 | 2026-11-28 | Fund | Fund `k4gm12s8q7` | section_break_ni9e | General Fund | By Amrita. Replaced in row 38 |
+
+Rows 38–41 were made **by Claude at Amrita's request on 2026-11-29** ("please do it yourself"), with
+`erp/stage1/config/m2_finish.py` run via `bench execute` on the live site. It was first tested on scratch against a copy of
+the same state, and a second run changed nothing. Read back independently afterwards. Values chosen by Claude were kept
+minimal: standard ERPNext roles, Amrita's fund name, and the brief's planted $5,000. The README must not describe these
+rows as hand-built.
+
+| # | Date | Screen | Doctype / record | Field | Value set | Notes |
+|---|---|---|---|---|---|---|
+| 38 | 2026-11-29 | (script) | DocType `Fund`; Fund records | fields, autoname, naming_rule, title_field | added `fund_name` (Data, reqd, unique, in list); removed `section_break_ni9e`; `field:fund_name`, By fieldname, fund_name | `k4gm12s8q7` deleted and re-created as Fund `General Fund` (nothing linked to it: 0 PO, MR, JE, GL entries) |
+| 39 | 2026-11-29 | (script) | User `requester@harrison.example`, `dept.head@harrison.example`, `finance@harrison.example` | first/last name, roles | Harrison Requester → Purchase User; Department Head → Purchase Manager; Finance Manager → Accounts Manager | No passwords set, so they cannot log in on live. send_welcome_email 0. Scenario runs set passwords on scratch clones only |
+| 40 | 2026-11-29 | (script) | Workflow `PO order` → states | state / doc_status / allow_edit | Draft 0 Purchase User; Pending 0 Purchase Manager; Approved 1 Accounts Manager; Rejected **0** Purchase Manager | send_email kept as Amrita set it (1) |
+| 41 | 2026-11-29 | (script) | Workflow `PO order` → transitions; Workflow Action Master `Submit for Approval` (new) | state → action → next_state, allowed, condition | Draft → Submit for Approval → Pending, Purchase User · Pending → Approve → Approved, Purchase Manager, `doc.grand_total < 5000` · Pending → Approve → Approved, Accounts Manager, `doc.grand_total >= 5000` · Pending → Reject → Rejected, Purchase Manager · same for Accounts Manager | $5,000 is the planted Slice 1 mismatch (the matrix will say $2,500). `allow_self_approval` = 1 on every transition (default, not changed; checklist row 6). Two tiers only, so a third tier comes from Amrita's matrix (M3) |

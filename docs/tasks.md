@@ -23,7 +23,7 @@ All probes and scenarios run only against the local Harrison site or local scrat
 | id | Task | Who | Status |
 |---|---|---|---|
 | M1 | Read ERPNext accounting and buying docs (cost centre, budget, workflow, role permissions, accounting dimensions, purchase cycle) | **[MANUAL – Amrita]** | todo |
-| M2 | Configure Harrison by hand in the UI: company, fiscal year, cost centres, Fund accounting dimension, budgets with Stop, PO approval workflow with amount thresholds, roles. Log every doctype and field you touch in `docs/stage1-harrison-config-log.md` | **[MANUAL – Amrita]** | todo |
+| M2 | Configure Harrison by hand in the UI: company, fiscal year, cost centres, Fund accounting dimension, budgets with Stop, PO approval workflow with amount thresholds, roles. Log every doctype and field you touch in `docs/stage1-harrison-config-log.md` | **[MANUAL – Amrita]** | mostly done: wizard, cost centres, budgets, Fund by Amrita. Fund repair, 3 test users and the PO workflow by Claude at Amrita's request (2026-11-29, config log rows 38–41). Open: a third approval tier and more funds, from M3 |
 | M3 | Write the Town of Harrison document set the way a real municipality would: budget spreadsheet (departments, about 40 accounts), 3-tier approval matrix, procurement policy text with a few examples → `bench/cases/001/` | **[MANUAL – never generated]** | todo |
 | M4 | Acceptance examples for case 001 (structured rows with their source, brief §6) | **[MANUAL – never generated]** | todo |
 | M5 | Gold requirements and gold outcomes for case 001 (brief §14, ADR 0005). Write after Phase 2 fixes the requirements schema, so gold never needs converting; finish before Phase 4 starts. Not a Phase 1 exit criterion | **[MANUAL – never generated]** | todo (after Phase 2) |

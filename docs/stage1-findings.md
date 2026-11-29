@@ -66,5 +66,10 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
   Stop at the exact limit: unknown, to probe with S2.
 - **Workflow save does not check reachability.** v16 saved and activated `PO order` with no transition out of Draft and
   no approval path below 5000 (config log rows 31–33). An audit has to check state reachability itself. Seen 2026-11-27.
+- **Changing a field's type in the DocType form keeps its fieldname.** A Section Break changed to Data kept
+  `section_break_ni9e`, so naming "By fieldname" `fund_name` silently fell back to random ids. Seen 2026-11-28 (config log row 35).
+- **`frappe.db.rollback()` does not undo DocType creation.** Creating a DocType creates a table, and MariaDB commits DDL
+  implicitly. A failed script on scratch left the new `Fund` DocType behind after rollback. Keel's config engine
+  cannot treat a plan that creates doctypes as one transaction. Seen 2026-11-29.
 - **Setup wizard is not saved until the last button.** Nothing is written (no Company, `setup_complete = 0`) until the
   final step is submitted. Seen 2026-11-25 in the frontend access log.
