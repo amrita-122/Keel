@@ -11,7 +11,7 @@ host `Apple M5, 24 GB, macOS 27.0` · image architecture `arm64, runs natively (
 
 | # | Question | Answer | Evidence (script / scenario id) | Date | Status |
 |---|---|---|---|---|---|
-| 1 | How long a backup-restore clone takes, for an empty site and one with a few thousand transactions. | | | | open |
+| 1 | How long a backup-restore clone takes, for an empty site and one with a few thousand transactions. | **Partly.** Config-only Harrison (1.08 MB gzipped SQL): **14.1 s** end to end on the scratch bench: live `bench backup` 1.1 s, copy 0.1 s, empty site 6.4 s, restore 3.5 s, hygiene 2.7 s. Not yet measured: a site with a few thousand transactions (needs a seed on a scratch clone, never on live) | `erp/stage1/clone_live_to_scratch.sh`, `evidence/clone-harrison-clone.json` | 2026-11-29 | partial |
 | 2 | What v16 records when a submission is blocked by a budget Stop or a validation error (Error Log, draft, nothing). | | | | open |
 | 3 | Whether a save is rejected when the document's modified is stale. | **Yes, if the client sends `modified`.** PUT `/api/resource/<doctype>/<name>` with a stale `modified` → HTTP 417 `TimestampMismatchError`, nothing changed. A PUT **without** `modified` is accepted (last write wins). So Keel's compare-and-set must always send `modified`. Shown on ToDo (generic Document.save). Budget (submittable) and Workflow still to re-check once Harrison config is on scratch | `erp/stage1/probes/test_p03_stale_modified.py`, `evidence/P03.json` | 2026-11-26 | partial |
 | 4 | Whether a Budget can be set against an accounting dimension (fund), or only cost centre and project. | | | | open |
@@ -22,7 +22,7 @@ host `Apple M5, 24 GB, macOS 27.0` · image architecture `arm64, runs natively (
 | 9 | Which approval shapes Workflow supports natively (amount conditions, parallel approvers). | | | | open |
 | 10 | At which stages a budget Stop applies (Material Request, Purchase Order, actual expense). | | | | open |
 | 11 | Whether the Frappe rename API works for Cost Center and other managed doctypes, and what it updates. | | | | open |
-| 12 | How to disable outgoing email and pause the scheduler on one site after a restore. | | | | open |
+| 12 | How to disable outgoing email and pause the scheduler on one site after a restore. | **Yes, per site.** Email: site config `mute_emails=1` (`frappe.are_emails_muted()`) plus DB default `suspend_email_queue=1` (checked in `email/queue.py` and `EmailQueue.can_send_now`). Scheduler: `bench --site X scheduler disable` (System Settings `enable_scheduler`, stored **in the DB**, so restore overwrites it and it must be set after) plus `scheduler pause` (site config `pause_scheduler`, survives a restore). On the clone, a `frappe.sendmail(now=True)` stayed `Not Sent` after `flush()`. Caveat: the clone also has no Email Account and no egress, so this run does not isolate the effect of the mute flag alone | `clone_live_to_scratch.sh` (hygiene step), `evidence/clone-harrison-clone.json`, mail probe 2026-11-29 | 2026-11-29 | answered |
 | 13 | How workflow transitions are triggered over the API, and what happens to documents sitting in a state that is removed. | | | | open |
 | 14 | For each of the five evidence states (never submitted, awaiting approval, rejected by an approver, blocked by budget, technical failure), where ERPNext records it, and whether the states can be told apart. | | | | open |
 | 15 | Whether budget checks can apply at Material Request and Purchase Order stage, and whether budgets can be set per fund. | | | | open |
@@ -43,7 +43,7 @@ Approved 2026-11-24 (D-11). The reasons are in [architecture-review.md](architec
 | # | Question | Answer | Evidence (script / scenario id) | Date | Status |
 |---|---|---|---|---|---|
 | 19 | Do the pinned frappe_docker / ERPNext v16 images run natively on arm64 (Apple M5)? If not, what does emulation cost in clone time and memory? (A-21, **answer first**) | **Yes, native.** Docker Hub publishes amd64 and arm64 for every v16 tag from v16.35.0 to v16.60.0. frappe_docker v4.2.0 `compose.yaml` hard-codes `platform: linux/amd64`, which would force emulation; `compose/keel-arm64.yaml` overrides it. Result: image `frappe/erpnext:v16.53.0` Architecture=arm64, `uname -m` in backend = `aarch64`. Emulation cost not measured (not needed) | Docker Hub tags API; `docker image inspect`; `compose/bench.sh live exec -T backend uname -m` | 2026-11-25 | answered |
-| 20 | How is a live-site backup taken and copied out, with which access (container exec, bench CLI, API), and is there a narrow-credential ERPNext API path for it? (A-04, informs the D-06 helper) | | | | open |
+| 20 | How is a live-site backup taken and copied out, with which access (container exec, bench CLI, API), and is there a narrow-credential ERPNext API path for it? (A-04, informs the D-06 helper) | **Only through the host.** `bench --site harrison.localhost backup` inside the live backend container (`docker exec`), and the file is copied out with `docker cp`. Both need the Docker socket, which is root over both benches. **No narrow-credential API path:** the only whitelisted backup methods are `schedule_files_backup` (files only, emails a link, needs email and the long worker) and `fetch_latest_backups` (lists existing backups). Both require **System Manager**. The live scheduler is off, so no scheduled backups exist either. Confirms D-06 (a fixed-command helper). The backup also writes `site_config_backup.json` with live DB credentials, which the clone script never copies | Frappe 16.55.1 source `desk/page/backups/backups.py:80`, `utils/backups.py:545`; `clone_live_to_scratch.sh` | 2026-11-29 | answered |
 | 21 | What is the minimal role that can read Workflow, Budget, Role Permission, Server Script, Property Setter, Custom Field, Error Log and Version without System Manager, and can that role write through any whitelisted method? (A-10) | | | | open |
 | 22 | §9 expected outcomes: how a below-threshold PO reaches "approved" under a workflow; whether zero or negative amounts are rejected on a PO; which setting governs duplicate supplier invoices. (A-12) | | | | open |
 
@@ -71,5 +71,8 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
 - **`frappe.db.rollback()` does not undo DocType creation.** Creating a DocType creates a table, and MariaDB commits DDL
   implicitly. A failed script on scratch left the new `Fund` DocType behind after rollback. Keel's config engine
   cannot treat a plan that creates doctypes as one transaction. Seen 2026-11-29.
+- **`bench restore` needs an existing site** in v16, although its help mentions creating one. Create an empty
+  frappe-only site first. The restored DB keeps live users' password hashes, so the clone script resets
+  Administrator and deletes every other password and API secret (live Administrator password → 401 on the clone).
 - **Setup wizard is not saved until the last button.** Nothing is written (no Company, `setup_complete = 0`) until the
   final step is submitted. Seen 2026-11-25 in the frontend access log.

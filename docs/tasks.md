@@ -37,7 +37,7 @@ One probe per row of [stage1-findings.md](stage1-findings.md). Each probe is a s
 plus a recorded answer with evidence id and versions. Where the probe is a UI observation, record the steps.
 | id | Checklist row | Status |
 |---|---|---|
-| P01 | 1 Clone time: empty site, and a site with a few thousand transactions (a tiny seed script, not `keel_sim`) | todo |
+| P01 | 1 Clone time: empty site, and a site with a few thousand transactions (a tiny seed script, not `keel_sim`) | partial: 14.1 s for config-only site; thousands-of-transactions case pending |
 | P02 | 2 What is recorded on a budget Stop or a validation error | todo |
 | P03 | 3 Stale `modified` rejected over REST? | partial: generic answer yes-if-sent; Budget/Workflow re-check pending |
 | P04 | 4 Budget against the Fund dimension | todo |
@@ -48,7 +48,7 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 | P09 | 9 Workflow approval shapes (amount conditions, parallel approvers) | todo |
 | P10 | 10 Stages where a budget Stop applies | todo |
 | P11 | 11 Rename API on Cost Center and other managed doctypes | todo |
-| P12 | 12 Disable email and pause the scheduler on one site after restore | todo |
+| P12 | 12 Disable email and pause the scheduler on one site after restore | done (row 12) |
 | P13 | 13 Workflow transitions via API; documents in a removed state | todo |
 | P14 | 14 The five evidence states: where recorded, and whether they can be told apart | todo |
 | P15 | 15 Budget checks at MR/PO; budgets per fund | todo |
@@ -56,7 +56,7 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 | P17 | 17 Concurrent edit of the same workflow | todo |
 | P18 | 18 Peak memory with ERPNext, one scratch site, Postgres and Keel (Keel = a placeholder container until it exists; say so) | todo |
 | P19 | 19 arm64 images: **do first, before T1.6** | done: native arm64 (see stage1-findings row 19) |
-| P20 | 20 How a live backup is taken and copied out, with which access; any narrow-credential API path | todo |
+| P20 | 20 How a live backup is taken and copied out, with which access; any narrow-credential API path | done (row 20) |
 | P21 | 21 Minimal read-only role; any whitelisted method that writes with read rights | todo |
 | P22 | 22 §9 expected outcomes (below-threshold approval path, zero or negative amounts, duplicate invoices) | todo |
 
