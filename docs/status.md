@@ -1,33 +1,25 @@
 # Status
 
-Updated: 2026-11-25 (session 1)
+Updated: 2026-11-29 (session 1)
 
 **Current phase:** Phase 1 (brief stage 1), approved 2026-11-25, in progress on branch `stage-1-erpnext`.
-Plan: [session-0-report.md §8](session-0-report.md#8-phase-1-proposal) · tasks: [tasks.md](tasks.md).
+Plan: [session-0-report.md §8](session-0-report.md#8-phase-1-proposal) · tasks: [tasks.md](tasks.md) (per-task results).
 
-## Done this session
-- First commit `a5df1da` on `main` (docs, CLAUDE.md, `.claude/`, `.gitignore`). Empty `.gitkeep` folders not committed.
-- T1.3 uv 0.13.10 checked.
-- T1.5: pinned frappe_docker v4.2.0 and ERPNext v16.53.0.
-- `compose/live/env.example` and `compose/scratch/env.example` written (placeholders only). Amrita created both `.env` files.
-- T1.6: live bench running (`compose/bench.sh live`), site `harrison.localhost` at http://harrison.localhost:8080.
-  P19 answered: native arm64 (frappe_docker forces amd64; `compose/keel-arm64.yaml` overrides it).
-
-- Setup wizard done on the third run (Town of Harrison, TOH, CAD, Standard with Numbers, FY 2026). Rows 1–10 of
-  [stage1-harrison-config-log.md](stage1-harrison-config-log.md). Docker memory 12.89 GiB (Amrita's choice).
-- T1.7: scratch bench sealed (no egress, verified by test), gateway on 127.0.0.1:8081, test site `scratch-test.localhost`.
-
-- T1.8: probe project `erp/stage1/`, guard tests 8/8. P03 (row 3) partial: stale `modified` rejected (417) only when sent.
-
-- 2026-11-29: live `.env` had lost its settings (text pasted over them). Recreated by Amrita. DB root and Administrator
-  passwords reset to match (`compose/reset-db-root.sh`, tested on scratch first).
-- M2 finished at Amrita's request (config log rows 38–41): Fund repaired, 3 test users, PO workflow with 5 transitions.
+## Built and verified
+- Live bench `compose/bench.sh live`, site `harrison.localhost:8080`. ERPNext 16.53.0 / Frappe 16.55.1, native arm64 (row 19).
+- Scratch bench `compose/bench.sh scratch`, sealed (no egress, verified), gateway 127.0.0.1:8081, site `scratch-test.localhost`.
+- Probe project `erp/stage1/` (`uv run pytest`: 9 passed). Row 3 partial: stale `modified` rejected only when sent.
+- Harrison config: see [stage1-harrison-config-log.md](stage1-harrison-config-log.md). Rows 38–41 (Fund repair, 3 test users,
+  PO workflow) were done by Claude at Amrita's request, not by hand.
+- 2026-11-29: the live `.env` lost its settings (text pasted over them). Amrita recreated it, and the DB root and
+  Administrator passwords were reset to match (`compose/reset-db-root.sh`, proven on scratch first).
 
 ## Waiting on Amrita
-- M3: Harrison documents (budget sheet, approval matrix with $2,500, policy). M6 is done by design (workflow uses $5,000).
+- M3: Harrison documents (budget sheet, approval matrix with $2,500, policy). Third tier and more funds come from it.
 
 ## Next task
-Probes that need no Harrison config: P12 (email/scheduler on one site), P01 empty-site clone time, P20 backup access.
+Probes on scratch: P12 (email/scheduler off on one site), P01 clone time (needs a live backup: P20), then P06/P09/P13 on a clone.
 
 ## Risks
-- Both benches use ~1.9 GiB idle out of 12.89 GiB. P18 measures the peak under load.
+- Both benches use ~1.9 GiB idle out of 12.89 GiB. P18 measures the peak.
+- FY 2026 ends 2026-12-31 (task M2a).
