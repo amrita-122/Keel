@@ -12,10 +12,9 @@ answers: [stage1-findings.md](stage1-findings.md) · live config: [stage1-harris
 - Probes: `cd erp/stage1 && uv run pytest` → 25 passed (guard, P03, P06, P09, P10, P13, P14), on a fresh clone each run.
 - D-14 applied on live by Claude at Amrita's approval: budgets revised with MR + PO checks on (config log row 43).
 - Rows answered: 2, 4, 5, 6, 9, 10, 12–15, 19, 20. Partial: 1, 3. Open: 7, 8, 11, 16–18, 21, 22.
-- Main finding: any user can submit a PO directly and skip approval; approvers can self-approve on live. Kept for Keel to find (D-15 = B).
+- Main finding: any user can submit a PO directly and skip approval; approvers can self-approve on live. Kept for Keel to find (D-15 = B). D-16 = B → ADR 0006 (keel_evidence for the demo).
 
 ## Waiting on Amrita
-- **D-16** in [pending-decisions.md](pending-decisions.md): budget-blocked and technical-failure POs leave no trace.
 - M3: Harrison documents (approval matrix with $2,500). M2a: FY 2027 before 2026-12-31.
 
 ## Next tasks (new session)
