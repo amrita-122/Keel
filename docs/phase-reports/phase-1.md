@@ -154,3 +154,162 @@ site itself (CLAUDE.md: no scenario tests against live).
 3. Agree to move **M4** to "before Phase 4", or write it now.
 4. **M2a:** create fiscal year 2027 in the live UI before 2026-12-31, and log it in the config log.
 5. Approve the Phase 2 proposal when it is presented (task C4). Phase 2 does not start without it.
+
+---
+
+## Phase 2 proposal (brief stage 2: config engine)
+*Written 2026-11-30. **Not approved.** Phase 2 does not start until Amrita approves it.*
+
+**What and why.** Build the deterministic core of Keel, with no LLM:
+- the typed spec (`keel_spec`);
+- an ERPNext adapter (`keel_erpnext`);
+- a config engine (`keel_config`) that maps requirements to ERPNext objects, computes a plan (create / update /
+  none / rename / explicit delete), shows the diff read-only, and applies it with compare-and-set writes recorded in
+  a durable operations log with stored undo.
+
+Every later stage depends on it. Audit uses the read-only diff, Change uses plan and apply, monitoring uses the diff,
+and promotion uses verified plans. Brief §18 stage 2 "done when": *the spec builds an empty site, a second run
+changes nothing, and a deliberately conflicting edit is detected, not overwritten.*
+
+**How it fits the architecture.**
+- `keel_erpnext` is the only package that knows ERPNext (CLAUDE.md).
+- `keel_config` works on Keel ids and typed objects. The operations log and specs live in Keel's Postgres (brief §13).
+- In Phase 2 the engine runs as a library and CLI against **scratch sites only**. The MCP tool groups, tokens and
+  the admin credential arrive in Phase 3.
+- Phase 2 never writes to live. Live stays read-only except `promote_verified_plan`, which is stage 7.
+
+**Approach (small tasks, in this order):**
+1. **Groundwork.**
+   - Root uv workspace and package skeletons.
+   - Exact version pins, each verified against its release page.
+   - ruff, pyright and pre-commit; fill in the CLAUDE.md "Commands" section.
+   - Postgres + pgvector in `compose/keel/`, bound to loopback.
+   - ADR for D-05: Keel reads and reports User Permission records, never writes them.
+2. **`keel_spec`.**
+   - Pydantic v2 requirements layer: organization, fiscal year, chart of accounts, departments, funds, budgets with
+     overrun action, roles, approval rules with self-approval flag.
+   - Implementation layer and provenance.
+   - `schema_version` / `spec_version`.
+   - A canonical JSON form with a **requirements hash** and a plan hash.
+   - Unit tests, including "a requirements change changes the hash" and "an implementation change does not".
+3. **`keel_erpnext`.**
+   - httpx REST client with timeouts and typed errors (`Conflict`, `NotFound`, `PermissionDenied`, `ValidationFailed`,
+     `Transport`).
+   - Retries only for reads.
+   - Every write sends `modified` and is **read back** afterwards (stage-1 rows 3 and 17, and the child-table gotcha).
+   - A scratch-only target guard with negative tests, as in stage 1.
+4. **`keel_config` plan and diff (read-only).**
+   - Natural-key lookup and the per-site Keel id → ERPNext name map (§19 #33; Budget names change on revise).
+   - Dependency order: fiscal year → accounts → cost centres → Fund dimension → roles → budgets → workflow →
+     Role Permissions and Track Changes on managed doctypes.
+   - Plan validation rules from stage 1: never remove a workflow state that documents are in, never set
+     `allow_self_approval = 0` on the submit transition, put the fund on item rows, revise budgets through
+     `revise_budget`.
+5. **Apply, operations log and undo.**
+   - Operations table with the states planned / applying / applied / failed / undone / undo_conflict (brief §8).
+   - Idempotency key per write; before- and after-snapshots and `modified` stored.
+   - Requirements hash checked before every apply.
+   - Crash-resume from the log.
+   - Undo with compare-and-set.
+   - DocType creation (Fund) handled as a non-transactional step (stage-1 DDL gotcha).
+   - Never deletes posted documents. Config deletes only as explicit plan items.
+6. **Empty-site build.**
+   - `setup_complete` over REST for the organization (row 8), then the full spec on a site made by
+     `new_empty_site.sh`.
+   - Second run = an all-"none" plan with zero writes.
+   - A conflicting edit between plan and apply → conflict, nothing overwritten, run goes to needs_human.
+7. **Case-001 Harrison (D-17).**
+   - Build a Harrison that matches the case-001 documents on a scratch site from the case-001 requirements spec,
+     then re-plant $5,000.
+   - How live gets that state is decided at the end of the phase (see decisions below).
+8. **Phase 2 report** and the Phase 3 proposal.
+
+**Not in Phase 2 (said plainly):**
+- The D-15 audit checks (self-approved POs, submits without a Workflow comment, totals raised after approval). They
+  are audit logic and go into the stage-4 Audit work, which will use the read-only diff and erp-inspect.
+- The fingerprint and preconditions (stage 7 promotion).
+- `keel_evidence`. Its rollback probe runs at the start of the phase that builds Investigate (ADR 0006).
+- MCP, tokens, LLM calls, the dashboard and CI on GitHub.
+
+**Technologies and alternatives:**
+- **Already in the brief stack (no new ADR):** Pydantic v2, SQLAlchemy 2 + psycopg 3, Postgres + pgvector, httpx,
+  pytest, ruff, pyright, pre-commit, uv.
+- **New dependencies that need your decision:**
+  - **pydantic-settings** for the validated settings model the brief requires. It is small and maintained by the
+    Pydantic team. The alternative is hand-written env parsing.
+  - **PyYAML** (`safe_load` only) if specs are YAML. JSON needs no dependency but is painful to write by hand. The
+    brief allows either.
+  - **Alembic** for database migrations. The alternative is `metadata.create_all` plus hand-written SQL for later
+    changes. Alembic adds one tool but keeps schema history honest once data exists.
+- **Rejected:** an ERPNext client library such as `frappeclient`. It is thin, would hide compare-and-set and error
+  typing, and the REST surface Keel needs is small and proven by stage 1.
+
+**Files and services affected.**
+- New: `pyproject.toml` (workspace), `packages/keel_spec`, `packages/keel_erpnext`, `packages/keel_config`,
+  `tests/` (unit, integration), `compose/keel/` (Postgres), `.pre-commit-config.yaml`, `docs/adr/0008-…` (D-05) and
+  ADRs for any new dependency, `bench/cases/001/requirements.*` (see decision 1), `docs/phase-reports/phase-2.md`.
+- Updated: CLAUDE.md "Commands", `tasks.md`, `status.md`, `setup-guide.md` (Postgres).
+- Services: a local Postgres container, plus the scratch bench as today. The live bench is only ever read.
+
+**Dependencies.** None external. Everything runs locally. The Phase 1 scripts `new_empty_site.sh` and the clone script
+are reused as test fixtures.
+
+**Risks and security:**
+- **Scope:** this is the largest phase so far. Mitigation: the order above, each step usable on its own, and the
+  read-only diff (step 4) is useful even if apply slips.
+- **Writing to the wrong site:** the engine has write credentials. Mitigation: the same scratch-only guard as the
+  stage-1 probes, with negative tests. Live writes don't exist in this phase. The scratch API key lives only in
+  `compose/scratch/.env`.
+- **Partial applies:** mitigated by the operations log, crash-resume and undo tests. DocType DDL can't be rolled back,
+  so those steps are logged and resumed, never "rolled back".
+- **Mapping questions** that are really requirements questions, such as "Department Heads approve their own
+  department only" (case-001 policy 5.2) when D-05 forbids writing User Permissions. These become open questions in
+  the spec, not guesses.
+- **Secrets:** Postgres and ERPNext credentials only in local `.env` files. No secret in logs, test fixtures or the
+  operations log (a test checks the log contents).
+
+**Deliverables.**
+- `keel_spec`, `keel_erpnext` and `keel_config` with unit and integration tests.
+- The operations log in Postgres.
+- A CLI for plan / diff / apply / undo against scratch.
+- Case-001 Harrison built on scratch from its spec.
+- ADRs.
+- `phase-2.md`.
+
+**Acceptance criteria:**
+1. On a new empty scratch site, `apply` of a spec yields a site whose read-only diff against that spec is empty.
+2. A second `apply` produces an all-"none" plan and makes zero writes (counted from the operations log and ERPNext
+   Version rows).
+3. An edit made by another session between plan and apply is detected as a conflict. Nothing is overwritten, the
+   operation is recorded as failed/conflict, and the run status is needs_human.
+4. Every write has an idempotency key, before- and after-state and `modified` in the operations log. A crash
+   injected mid-apply resumes without re-applying any operation. Undo restores the before-state, and an undo after
+   someone else's edit ends as undo_conflict.
+5. Apply refuses a spec whose requirements hash differs from the approved one.
+6. Negative tests: the engine refuses live targets, never deletes a posted document, and deletes config only as
+   explicit plan items.
+7. Case-001 Harrison builds on scratch from its spec, and the planted $5,000 is the only intended difference.
+8. `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all run, with their
+   actual results reported.
+
+**Decisions I need from you before Phase 2 starts:**
+1. **Who writes the case-001 requirements spec** (the input to step 7)?
+   - **(a) You.** It then doubles as your M5 gold requirements, once step 2 fixes the schema. This is my
+     recommendation: it keeps gold independent and mirrors gate 1 (a human approves requirements).
+   - **(b) Me**, labelled as a test fixture. Then your M5 must be written without looking at it, which is hard to
+     guarantee. It would also put model-written requirements next to the gold.
+
+   My own engine tests use small synthetic specs either way.
+2. **Spec format:** YAML with PyYAML `safe_load` (recommended, easier for you to write), or JSON (no dependency).
+3. **Migrations:** Alembic (recommended) or `create_all`.
+4. **pydantic-settings:** yes (recommended) or hand-written settings.
+5. **How live gets the matching Harrison** at the end of Phase 2. Decided then; options listed now:
+   - restore the scratch-built site's backup into the live bench (recommended: no Keel write path into live is
+     needed, so the invariant stays clean);
+   - or rebuild live by hand from the spec.
+
+**What you must do manually:**
+- Approve this proposal and answer decisions 1–4.
+- If 1(a): write the case-001 requirements spec once step 2 is done.
+- M2a (FY 2027 before 2026-12-31).
+- Later: M4, M5, M7, M8 before Phase 4.

@@ -4,18 +4,9 @@ This file lists decisions waiting for Amrita's approval. Each item gives the pro
 cost, security and maintenance impact. Nothing here is applied until it is approved. When an item is approved, it moves to an ADR in
 [adr/](adr/) or becomes a task, and is removed from this file.
 
-**Open items:**
+**Open items:** none.
 
-### D-18 · Brief errata found in stage 1 (found 2026-11-29)
-**Problem.** Some brief statements are contradicted by stage-1 evidence. None changes the architecture or §19, so these are
-errata, handled like D-12 (recorded in [architecture-review.md](architecture-review.md); the brief stays unchanged):
-1. §9 evidence table, "Technical failure → Error Log entry linked to the document": not recorded (row 14). Already covered by ADR 0006.
-2. §9 expected outcome "invalid amount (zero, negative) → rejected": negative yes, **zero is accepted** and can be approved (row 22).
-3. "No write path" for the read-only inspection role: true for configuration only; the role can add comments, ToDo
-   assignments and likes (row 21). Claims must say "no configuration write path".
-4. §3 "Segregation of duties … possibly native": native only inside `apply_workflow`; a plain submit skips it (row 6, D-15).
-- **Recommendation:** add these four as an "Errata from stage 1" list in architecture-review.md, and let Phase 2 scenario
-  expectations follow the evidence. Cost, security, maintenance: none. Amrita decides.
+Resolved 2026-11-30: D-18 → recommendation approved; errata recorded in [architecture-review.md](architecture-review.md#errata-from-stage-1-d-18-approved-2026-11-30).
 
 Resolved 2026-11-29: D-17 → option B. The aligned Harrison is built by the Phase 2 config engine from a case-001 spec,
 then $5,000 is re-planted; until then an audit of live also reports the structure differences. Goes into the Phase 2 proposal.

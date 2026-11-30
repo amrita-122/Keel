@@ -2,7 +2,7 @@
 
 Updated: 2026-11-30 (end of session 2)
 
-**Current phase:** Phase 1 (brief stage 1), approved 2026-11-25, in progress on branch `stage-1-erpnext`.
+**Current phase:** Phase 1 (brief stage 1) complete; report written. **Phase 2 proposed, not approved.** Branch `stage-1-erpnext`.
 Plan: [session-0-report.md §8](session-0-report.md#8-phase-1-proposal) · per-task results: [tasks.md](tasks.md) ·
 answers: [stage1-findings.md](stage1-findings.md) · live config: [stage1-harrison-config-log.md](stage1-harrison-config-log.md).
 
@@ -16,12 +16,12 @@ answers: [stage1-findings.md](stage1-findings.md) · live config: [stage1-harris
 - Main finding: any user can submit a PO directly and skip approval; approvers can self-approve on live. Kept for Keel to find (D-15 = B). D-16 = B → ADR 0006 (keel_evidence for the demo).
 
 ## Waiting on Amrita
-- Review the case-001 documents. **D-18**: four brief errata from stage 1.
+- **Approve the Phase 2 proposal** ([phase-1.md](phase-reports/phase-1.md#phase-2-proposal-brief-stage-2-config-engine)) and answer its decisions 1–4.
+- Review the case-001 documents.
 - M2a: FY 2027 before 2026-12-31. M4 acceptance examples (hers, before Phase 4).
 
 ## Next tasks (new session)
-1. Phase 1 report done: [phase-1.md](phase-reports/phase-1.md) (verdict: go, with conditions).
-2. C4: Phase 2 proposal (include the D-15 audit checks, ADR 0006 timing and D-17), then wait.
+1. Nothing until Phase 2 is approved. Then step 1 of the proposal (workspace, pins, Postgres, D-05 ADR).
 
 ## Risks
 - ~2.4 GiB idle of 12.89 GiB (P18). Rollback does not undo DocType DDL (Gotchas). `.env` files are only on this Mac.

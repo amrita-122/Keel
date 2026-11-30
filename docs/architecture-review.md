@@ -182,7 +182,18 @@ the comparison is not "same tools, same rules".
 
 ---
 
-## Part B — Fit for AI engineering roles
+### Errata from stage 1 (D-18, approved 2026-11-30)
+Brief statements contradicted by stage-1 evidence. Errata only; the brief stays unchanged, and these override it.
+- **§9 evidence table, "Technical failure":** no Error Log entry is written for a failing transition condition (HTTP
+  500, nothing stored). See stage1-findings row 14 and [ADR 0006](adr/0006-keel-evidence-built-for-demo.md).
+- **§9 expected outcome "invalid amount (zero, negative) → rejected":** negative totals and qty 0 are rejected; a
+  **zero-rate PO is accepted and can be approved** (row 22). Scenario expectations follow the evidence.
+- **"No write path" for the read-only inspection role:** true for configuration only. The role can add comments,
+  ToDo assignments and likes (row 21). Claims say "no configuration write path".
+- **§3 "Segregation of duties … possibly native":** native only inside `apply_workflow`. A plain submit by any user
+  with submit permission skips it (row 6, D-15), so Keel detects violations.
+
+
 
 ### Sources
 Searched 2026-11-23: Indeed Canada (Toronto, Vancouver, Canada-wide) and web search for the three reference
