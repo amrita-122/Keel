@@ -17,6 +17,7 @@ Proposals wait in [../pending-decisions.md](../pending-decisions.md).
 | [0004](0004-repair-claim-wording.md) | What the requirements hash proves about repairs | amends #2 claim |
 | [0005](0005-slice-1-includes-extraction-and-eval.md) | Slice 1 includes the first extraction call and a small eval | §18 stage 4 |
 | [0006](0006-keel-evidence-built-for-demo.md) | keel_evidence is built for the demo and also records technical failures | amends #68 |
+| [0007](0007-case-001-documents-written-by-claude.md) | The case-001 Harrison document set is written by Claude, labelled as such | amends workflow.md, ADR 0005 item 3 |
 
 ## Approved on 2026-11-24, no ADR written yet
 Amrita approved these decisions (D-05, D-06, D-08). Each gets an ADR before the stage it affects starts. Until then,

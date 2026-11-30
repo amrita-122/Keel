@@ -59,9 +59,11 @@ decisions as an ADR in docs/adr/. Routine, reversible choices inside the approve
 architecture are yours to make.
 
 ## Things I do by hand
-I write these myself and Claude never generates them: the Town of Harrison
-document set, KeelBench gold requirements and outcomes, acceptance examples. List
-each as a manual task in docs/tasks.md.
+I write these myself and Claude never generates them: KeelBench gold requirements
+and outcomes, acceptance examples, and the variant document sets. Exception: the
+case-001 Town of Harrison document set is written by Claude at my request and
+labelled as such ([ADR 0007](adr/0007-case-001-documents-written-by-claude.md)).
+List each as a manual task in docs/tasks.md.
 
 ## Engineering standards
 - Inspect existing code before changing it. Keep changes small, avoid

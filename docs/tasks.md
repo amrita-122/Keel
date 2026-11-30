@@ -24,11 +24,11 @@ All probes and scenarios run only against the local Harrison site or local scrat
 |---|---|---|---|
 | M1 | Read ERPNext accounting and buying docs (cost centre, budget, workflow, role permissions, accounting dimensions, purchase cycle) | **[MANUAL – Amrita]** | todo |
 | M2 | Configure Harrison by hand in the UI: company, fiscal year, cost centres, Fund accounting dimension, budgets with Stop, PO approval workflow with amount thresholds, roles. Log every doctype and field you touch in `docs/stage1-harrison-config-log.md` | **[MANUAL – Amrita]** | mostly done: wizard, cost centres, budgets, Fund by Amrita. Fund repair, 3 test users and the PO workflow by Claude at Amrita's request (2026-11-29, config log rows 38–41). Open: a third approval tier and more funds, from M3 |
-| M3 | Write the Town of Harrison document set the way a real municipality would: budget spreadsheet (departments, about 40 accounts), 3-tier approval matrix, procurement policy text with a few examples → `bench/cases/001/` | **[MANUAL – never generated]** | todo |
+| M3 | Write the Town of Harrison document set the way a real municipality would: budget spreadsheet (departments, about 40 accounts), 3-tier approval matrix, procurement policy text with a few examples → `bench/cases/001/` | **Claude, at Amrita's request** ([ADR 0007](adr/0007-case-001-documents-written-by-claude.md)) | done 2026-11-29; Amrita to review. Differences from live → D-17 |
 | M4 | Acceptance examples for case 001 (structured rows with their source, brief §6) | **[MANUAL – never generated]** | todo |
 | M5 | Gold requirements and gold outcomes for case 001 (brief §14, ADR 0005). Write after Phase 2 fixes the requirements schema, so gold never needs converting; finish before Phase 4 starts. Not a Phase 1 exit criterion | **[MANUAL – never generated]** | todo (after Phase 2) |
 | M2a | Create fiscal year 2027 before any scenario or probe needs dates after 2026-12-31 (the 2026 fiscal year ends then) | **[MANUAL – Amrita]** in the UI, logged in the config log | todo |
-| M6 | Plant the Slice 1 mismatch: set the workflow threshold to $5,000 while the matrix says $2,500 | **[MANUAL – Amrita]** | todo |
+| M6 | Plant the Slice 1 mismatch: set the workflow threshold to $5,000 while the matrix says $2,500 | **[MANUAL – Amrita]** | already in place: Claude set `5000` in config log row 41 at Amrita's request; matrix says $2,500 (M3) |
 | M7 | Write 2–4 variant document sets for the extraction eval (`bench/cases/002…`): the same kind of municipality documents with different layouts, headings and wording, at least one with a contradiction between documents and one with an easily misread threshold (brief §14 misinterpretation cases). Can start any time | **[MANUAL – never generated]** | todo |
 | M8 | Gold requirements for each variant case (ADR 0005). Same timing as M5 | **[MANUAL – never generated]** | todo (after Phase 2) |
 
@@ -66,7 +66,7 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 | S1 | A requester submits an over-budget PO and it is blocked (the first scenario, brief §18) | passes as a probe on a plain clone after D-14 (`test_s1_…` in `test_p10_budget.py`); not yet a `keel_scenarios` scenario |
 | S2 | PO below, exactly at, and above the threshold route as configured | passes as a probe (`test_p09_routing.py`: 3000, 4999.99, 5000, 6000) |
 | S3 | A requester cannot approve their own PO (if P06 shows it is configurable) | via workflow: yes (P06). Via direct submit: **no**, any user can (D-15) |
-| S4 | The planted Slice 1 mismatch is observable: a $3,000 PO does not route to the manager | todo |
+| S4 | The planted Slice 1 mismatch is observable: a $3,000 PO does not route to the manager | passes as a probe: $3,000 is approved by the department head and refused for finance (`test_p09_routing.py`), while the matrix says Treasurer above $2,500 |
 
 ## E. Close the phase
 | id | Task | Status |

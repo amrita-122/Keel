@@ -12,15 +12,16 @@ answers: [stage1-findings.md](stage1-findings.md) · live config: [stage1-harris
 - Probes: `cd erp/stage1 && uv run pytest` → 38 passed (guard, P03, P06–P11, P13, P14, P17, P21, P22), on a fresh clone each run.
 - D-14 applied on live by Claude at Amrita's approval: budgets revised with MR + PO checks on (config log row 43).
 - All 22 rows answered; row 18 only with a Keel placeholder (~2.6 GiB peak of 12.89 GiB).
+- Case 001 documents written by Claude at Amrita's request (`bench/cases/001/`, ADR 0007). S1–S4 pass as probes.
 - Main finding: any user can submit a PO directly and skip approval; approvers can self-approve on live. Kept for Keel to find (D-15 = B). D-16 = B → ADR 0006 (keel_evidence for the demo).
 
 ## Waiting on Amrita
-- M3: Harrison documents (approval matrix with $2,500). M2a: FY 2027 before 2026-12-31.
+- Review the case-001 documents. **D-17**: live differs from them beyond the planted $5,000.
+- M2a: FY 2027 before 2026-12-31. M4 acceptance examples (hers, before Phase 4).
 
 ## Next tasks (new session)
-1. S4 (planted mismatch) once Amrita does M6.
-2. C1–C3: check every row's evidence, list design-changing answers, write docs/phase-reports/phase-1.md.
-3. C4: Phase 2 proposal (include the D-15 audit checks and ADR 0006 timing), then wait.
+1. C1–C3: check every row's evidence, list design-changing answers, write docs/phase-reports/phase-1.md.
+2. C4: Phase 2 proposal (include the D-15 audit checks, ADR 0006 timing and D-17), then wait.
 
 ## Risks
 - ~2.4 GiB idle of 12.89 GiB (P18). Rollback does not undo DocType DDL (Gotchas). `.env` files are only on this Mac.
