@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P22@20261130T023427Z",
+  "evidence_id": "P22@20261130T040409Z",
   "checklist_row": 22,
   "question": "How a below-threshold PO reaches approved; whether zero or negative amounts are rejected on a PO; which setting governs duplicate supplier invoices.",
   "answer": "Below threshold: a person with the lower-tier role must press Approve (P09); v16 Workflow and Workflow Transition have no auto-transition field (transition_tasks run on a transition, they do not start one). Amounts: rate 0 is accepted and can be approved (grand total 0); negative rate or qty is rejected ('Grand Total must be >= 0.0'); qty 0 is rejected (InvalidQtyError). Duplicate supplier invoices: Accounts Settings `check_supplier_invoice_uniqueness`, 0 on live, so the same bill_no is accepted twice; with 1 the second is rejected.",

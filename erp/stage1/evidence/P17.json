@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P17@20261130T023423Z",
+  "evidence_id": "P17@20261130T040406Z",
   "checklist_row": 17,
   "question": "How a concurrent edit behaves (two sessions saving the same workflow).",
   "answer": "Workflow and submitted Budget behave like P03: a save that sends the `modified` it read is rejected (417 TimestampMismatchError) once the other session has saved; a save without `modified` silently overwrites the other session (last write wins). Two approvers acting on one PO: the second gets 417 'Not a valid Workflow Action' (apply_workflow reloads the document).",

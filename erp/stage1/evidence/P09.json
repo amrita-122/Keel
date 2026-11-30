@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P09@20261130T023417Z",
+  "evidence_id": "P09@20261130T040358Z",
   "checklist_row": 9,
   "question": "Which approval shapes Workflow supports natively (amount conditions, parallel approvers).",
   "answer": "Amount conditions route as configured: 4999.99 and 3000 -> Purchase Manager only; 5000 (inclusive) and 6000 -> Accounts Manager only; the wrong tier gets 417 'Not a valid Workflow Action'. One transition has one allowed role, so parallel or multi-approver sign-off is not native (not probed further).",

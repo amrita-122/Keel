@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P11@20261130T023422Z",
+  "evidence_id": "P11@20261130T040404Z",
   "checklist_row": 11,
   "question": "Whether the Frappe rename API works for Cost Center and other managed doctypes, and what it updates.",
   "answer": "Cost Center: erpnext.accounts.utils.update_cost_center (needs Cost Center write: Accounts Manager yes, Purchase User 403) renames with force and updates links in Budget, PO items and posted GL Entries; it leaves an 'Edit' comment, no Version row (sets fields with db.set_value). Fund (custom, allow_rename 1) and Workflow renamed through update_document_title, and linked records follow; PO routing still works after a Workflow rename (looked up by document_type). Budget refuses rename.",

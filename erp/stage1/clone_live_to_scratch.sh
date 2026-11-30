@@ -2,6 +2,10 @@
 # Stage-1 probe P01/P12/P20: clone the live Harrison site into a new site on the SCRATCH bench, timing each step.
 #
 #   erp/stage1/clone_live_to_scratch.sh harrison-clone.localhost
+#   erp/stage1/clone_live_to_scratch.sh big-clone.localhost --from-scratch harrison-big.localhost
+#
+# --from-scratch takes the backup from a site on the SCRATCH bench instead of live (P01: time a clone of a
+# seeded site without ever seeding live). Everything else is identical.
 #
 # Live is only read: `bench backup` writes a backup file inside the live container. The live
 # backup's site_config_backup.json (live DB credentials) is never copied. Only the .sql.gz moves,
@@ -16,10 +20,14 @@
 # Timings and checks are written to erp/stage1/evidence/clone-<site>.json.
 set -euo pipefail
 
-clone="${1:?usage: clone_live_to_scratch.sh <clone-site>.localhost}"
+clone="${1:?usage: clone_live_to_scratch.sh <clone-site>.localhost [--from-scratch <site>.localhost]}"
 [[ "$clone" == *.localhost && "$clone" != harrison.localhost ]] || { echo "clone must be a *.localhost name other than harrison.localhost" >&2; exit 2; }
+src_bench=live; live_site=harrison.localhost
+if [[ "${2:-}" == --from-scratch ]]; then
+  src_bench=scratch; live_site="${3:?--from-scratch needs a site}"
+  [[ "$live_site" != "$clone" ]] || { echo "source and clone must differ" >&2; exit 2; }
+fi
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here/../.." && pwd)"; b="$repo/compose/bench.sh"
-live_site=harrison.localhost
 ev="$here/evidence/clone-${clone%%.localhost}.json"
 tmp="$(mktemp -d)"; chmod 700 "$tmp"
 trap 'rm -rf "$tmp"; docker exec -u root keel-scratch-backend-1 rm -rf /home/frappe/keel-restore 2>/dev/null || true' EXIT
@@ -34,9 +42,9 @@ source "$repo/compose/scratch/.env"; set +a
 export DB_PASSWORD ADMIN_PASSWORD
 
 backup_live() {
-  "$b" live exec -T backend bench --site "$live_site" backup >/dev/null
-  sql="$("$b" live exec -T backend bash -c "ls -t sites/$live_site/private/backups/*-database.sql.gz | head -1")"
-  docker cp "keel-live-backend-1:/home/frappe/frappe-bench/$sql" "$tmp/db.sql.gz" >/dev/null
+  "$b" "$src_bench" exec -T backend bench --site "$live_site" backup >/dev/null
+  sql="$("$b" "$src_bench" exec -T backend bash -c "ls -t sites/$live_site/private/backups/*-database.sql.gz | head -1")"
+  docker cp "keel-$src_bench-backend-1:/home/frappe/frappe-bench/$sql" "$tmp/db.sql.gz" >/dev/null
   echo "$sql" > "$tmp/name"
 }
 copy_to_scratch() {
@@ -95,7 +103,7 @@ user_pw_rows=$(q frappe.db.sql --args "[\"select count(*) from __Auth where doct
 api_keys=$(q frappe.db.sql --args '["select count(*) from tabUser where api_key is not null"]')
 wf=$(q frappe.db.get_value --args '["Workflow","PO order","document_type"]')
 company=$(q frappe.db.get_value --args '["Company","Town of Harrison","abbr"]')
-live_ping=$(curl -s --max-time 10 -H "Host: $live_site" http://127.0.0.1:8080/api/method/ping)
+live_ping=$(curl -s --max-time 10 -H "Host: harrison.localhost" http://127.0.0.1:8080/api/method/ping)
 size=$(wc -c < "$tmp/db.sql.gz" | tr -d ' ')
 
 mkdir -p "$here/evidence"
@@ -103,7 +111,7 @@ cat > "$ev" <<EOF
 {
   "evidence_id": "clone-${clone%%.localhost}@$(date -u +%Y%m%dT%H%M%SZ)",
   "probes": ["P01", "P12", "P20"],
-  "source": "$live_site (live bench)", "target": "$clone (scratch bench)",
+  "source": "$live_site ($src_bench bench)", "target": "$clone (scratch bench)",
   "backup_file": "$(cat "$tmp/name")", "backup_bytes": $size,
   "seconds": { $(IFS=,; echo "${steps[*]}"), "total": $total },
   "checks": {

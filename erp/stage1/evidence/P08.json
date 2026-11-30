@@ -1,0 +1,41 @@
+{
+  "evidence_id": "P08@20261130T040358Z",
+  "checklist_row": 8,
+  "question": "Whether company setup for a new client site can be automated over the API.",
+  "answer": "Yes. On an empty ERPNext site, Administrator POSTs the setup wizard's own whitelisted frappe.desk.page.setup_wizard.setup_wizard.setup_complete with the wizard answers; one call creates System Settings, the Company with the chosen chart (100 accounts for 'Standard with Numbers'), its two cost centres and the fiscal year. A second call returns ok and changes nothing. Further companies can be created with POST /api/resource/Company (chart and cost centres created too).",
+  "site": "company-probe.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "empty_site_seconds": 26.1,
+    "setup_complete": {
+      "seconds": 5.3,
+      "created": {
+        "setup_complete": 1,
+        "company": [
+          "PTN",
+          "CAD",
+          "Canada",
+          "Standard with Numbers"
+        ],
+        "accounts": 100,
+        "cost_centers": [
+          "Main - PTN",
+          "Probe Town - PTN"
+        ],
+        "fiscal_years": [
+          "2026"
+        ],
+        "time_zone": "America/Toronto"
+      },
+      "second_call": "ok, 1 company"
+    },
+    "second_company_rest": {
+      "http": 200,
+      "accounts": 100,
+      "cost_centers": 2
+    }
+  }
+}

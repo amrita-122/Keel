@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P13@20261130T023423Z",
+  "evidence_id": "P13@20261130T040405Z",
   "checklist_row": 13,
   "question": "How workflow transitions are triggered over the API, and what happens to documents in a removed state.",
   "answer": "Transitions over REST: frappe.model.workflow.apply_workflow (doc JSON + action) and bulk_workflow_approval; a plain save/submit can also move the state (P06). Removing a state that documents are in is accepted (Workflow save 200, no warning). Those documents keep the old state, get no transitions, and every save, edit or submit fails with '<state> is not a valid Workflow State', even for Administrator, until the state is restored.",

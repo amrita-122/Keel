@@ -1,0 +1,19 @@
+{
+  "evidence_id": "clone-harrison-big@20261130T035753Z",
+  "probes": ["P01", "P12", "P20"],
+  "source": "harrison.localhost (live bench)", "target": "harrison-big.localhost (scratch bench)",
+  "backup_file": "sites/harrison.localhost/private/backups/20261129_225735-harrison_localhost-database.sql.gz", "backup_bytes": 1083123,
+  "seconds": { "backup_live": 1.35,"copy_to_scratch": 0.1,"drop_old_clone": 0.08,"new_site": 7.07,"restore": 3.26,"hygiene": 2.99, "total": 15.05 },
+  "checks": {
+    "clone_admin_login_with_LIVE_password_http": 401,
+    "clone_admin_login_with_scratch_password_http": 200,
+    "scheduler_status": {"status": "disabled", "site": "harrison-big.localhost"},
+    "are_emails_muted": "1",
+    "suspend_email_queue": "1",
+    "other_user_password_rows": "[[0]]",
+    "users_with_api_key": "[[0]]",
+    "workflow_PO_order_doctype": "Purchase Order",
+    "company_abbr": "TOH",
+    "live_still_up": {"message":"pong"}
+  }
+}
