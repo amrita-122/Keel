@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P06@20261130T005718Z",
+  "evidence_id": "P06@20261130T023417Z",
   "checklist_row": 6,
   "question": "Whether a workflow transition can forbid self-approval (and who else can approve what they should not).",
   "answer": "allow_self_approval=0 on Approve/Reject makes apply_workflow refuse the PO's creator ('Self approval is not allowed'), including when someone else submitted it. It must stay 1 on Submit for Approval, or creators cannot submit. Live has 1 everywhere, so an approver can approve their own PO. The flag does not cover other write paths: any user with Purchase Order submit permission (Purchase User, so every Harrison user) can submit a Draft or Pending PO directly (frappe.client.submit or PUT docstatus=1); ERPNext sets it to Approved with no approver, no tier check and no Workflow comment. An owner-approver can also PUT workflow_state=Approved (state Approved, docstatus 0). Budget Stop still applies on the direct submit. After approval, Accounts Manager can raise the amount through Update Items without re-approval.",

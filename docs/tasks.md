@@ -39,26 +39,26 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 |---|---|---|
 | P01 | 1 Clone time: empty site, and a site with a few thousand transactions (a tiny seed script, not `keel_sim`) | partial: 14.1 s for config-only site; thousands-of-transactions case pending |
 | P02 | 2 What is recorded on a budget Stop or a validation error | done (budget case): pytest `test_p10_budget.py`; validation-error case untested |
-| P03 | 3 Stale `modified` rejected over REST? | partial: generic answer yes-if-sent; Budget/Workflow re-check pending |
+| P03 | 3 Stale `modified` rejected over REST? | done: generic (P03) + Workflow and Budget (`test_p17_concurrent_edit.py`) |
 | P04 | 4 Budget against the Fund dimension | done: pytest `test_p10_budget.py` (submit + enforce on JE and item-level PO fund) |
 | P05 | 5 Fund dimension mandatory on every GL entry | done: pytest `test_p10_budget.py` (mandatory_for_pl) |
 | P06 | 6 Workflow transition forbids self-approval | done: pytest `test_p06_self_approval.py`; bypass found → D-15 |
-| P07 | 7 Track Changes on Budget and Workflow | todo |
+| P07 | 7 Track Changes on Budget and Workflow | done: pytest `test_p07_track_changes.py` |
 | P08 | 8 Company setup over the API | todo |
 | P09 | 9 Workflow approval shapes (amount conditions, parallel approvers) | done: pytest `test_p09_routing.py` |
 | P10 | 10 Stages where a budget Stop applies | done: pytest `test_p10_budget.py` (MR, PO, Journal Entry) |
-| P11 | 11 Rename API on Cost Center and other managed doctypes | todo |
+| P11 | 11 Rename API on Cost Center and other managed doctypes | done: pytest `test_p11_rename.py` |
 | P12 | 12 Disable email and pause the scheduler on one site after restore | done (row 12) |
 | P13 | 13 Workflow transitions via API; documents in a removed state | done: pytest `test_p13_p14_evidence.py` |
 | P14 | 14 The five evidence states: where recorded, and whether they can be told apart | done: pytest `test_p13_p14_evidence.py`; 2 of 5 not distinguishable → D-16 |
 | P15 | 15 Budget checks at MR/PO; budgets per fund | done: pytest `test_p10_budget.py` |
 | P16 | 16 Native temporary delegation | todo |
-| P17 | 17 Concurrent edit of the same workflow | todo |
+| P17 | 17 Concurrent edit of the same workflow | done: pytest `test_p17_concurrent_edit.py` |
 | P18 | 18 Peak memory with ERPNext, one scratch site, Postgres and Keel (Keel = a placeholder container until it exists; say so) | todo |
 | P19 | 19 arm64 images: **do first, before T1.6** | done: native arm64 (see stage1-findings row 19) |
 | P20 | 20 How a live backup is taken and copied out, with which access; any narrow-credential API path | done (row 20) |
-| P21 | 21 Minimal read-only role; any whitelisted method that writes with read rights | todo |
-| P22 | 22 §9 expected outcomes (below-threshold approval path, zero or negative amounts, duplicate invoices) | todo |
+| P21 | 21 Minimal read-only role; any whitelisted method that writes with read rights | done: pytest `test_p21_read_only_role.py` (14 methods, not exhaustive) |
+| P22 | 22 §9 expected outcomes (below-threshold approval path, zero or negative amounts, duplicate invoices) | done: pytest `test_p22_expected_outcomes.py` |
 
 ## D. Hand-written scenarios (stage-1 "done when")
 | id | Scenario | Status |

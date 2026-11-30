@@ -1,0 +1,49 @@
+{
+  "evidence_id": "P11@20261130T023422Z",
+  "checklist_row": 11,
+  "question": "Whether the Frappe rename API works for Cost Center and other managed doctypes, and what it updates.",
+  "answer": "Cost Center: erpnext.accounts.utils.update_cost_center (needs Cost Center write: Accounts Manager yes, Purchase User 403) renames with force and updates links in Budget, PO items and posted GL Entries; it leaves an 'Edit' comment, no Version row (sets fields with db.set_value). Fund (custom, allow_rename 1) and Workflow renamed through update_document_title, and linked records follow; PO routing still works after a Workflow rename (looked up by document_type). Budget refuses rename.",
+  "site": "harrison-probe.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "cost_center": {
+      "requester": [
+        403,
+        "PermissionError"
+      ],
+      "finance": 200,
+      "links_after": {
+        "budget": "Parks - TOH",
+        "po_item": "Parks - TOH",
+        "gl_entries": [
+          "Parks - TOH"
+        ]
+      },
+      "trail": {
+        "versions": [],
+        "comments": [
+          "renamed from <strong>Marketing - TOH</strong> to <strong>Parks - TOH</strong>"
+        ]
+      },
+      "renamed_back": 200
+    },
+    "fund": {
+      "allow_rename": 1,
+      "rename": 200,
+      "po_item_fund_after": "Town General Fund"
+    },
+    "workflow": {
+      "rename": 200,
+      "po_routes_after_rename": 200
+    },
+    "budget": [
+      417,
+      [
+        "Budget not allowed to be renamed"
+      ]
+    ]
+  }
+}

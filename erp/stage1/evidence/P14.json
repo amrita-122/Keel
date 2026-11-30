@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P14@20261130T005720Z",
+  "evidence_id": "P14@20261130T023423Z",
   "checklist_row": 14,
   "question": "For each of the five evidence states, where ERPNext records it, and whether they can be told apart.",
   "answer": "Told apart natively: never submitted (Draft, no Version, no Workflow comment), awaiting approval (Pending, Version Draft->Pending, Workflow comment 'Pending'), rejected (Rejected state, Version and Workflow comment by the approver). NOT told apart: budget-blocked is identical to awaiting approval, and a technical failure (500 from a failing transition condition) is identical to never submitted. No Error Log row in either case, so the brief \u00a79 assumption that a technical failure leaves an Error Log entry linked to the document does not hold for this failure. Only the HTTP response distinguishes them.",

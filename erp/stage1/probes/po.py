@@ -168,3 +168,32 @@ def trace(admin: httpx.Client, name: str) -> dict[str, Any]:
                                                             ["reference_name", "=", name]], ["workflow_state", "status"])),
         "error_log_rows": len(rows("Error Log", [["reference_name", "=", name]], ["name"])),
     }
+
+
+def budget_for(admin: httpx.Client, cost_center: str) -> str:
+    """Name of the submitted budget on a cost centre (names change on each revise, so never hard-coded)."""
+    r = admin.get("/api/resource/Budget", params={"filters": json.dumps([["cost_center", "=", cost_center],
+                                                                        ["docstatus", "=", 1]])})
+    r.raise_for_status()
+    names = [d["name"] for d in r.json()["data"]]
+    if len(names) != 1:
+        raise ProbeError(f"expected one submitted budget on {cost_center}, got {names}")
+    return names[0]
+
+
+def versions_of(admin: httpx.Client, doctype: str, name: str) -> list[Any]:
+    r = admin.get("/api/resource/Version", params={
+        "filters": json.dumps([["ref_doctype", "=", doctype], ["docname", "=", name]]),
+        "fields": json.dumps(["data"]), "order_by": "creation asc", "limit_page_length": 500})
+    r.raise_for_status()
+    return [json.loads(v["data"]).get("changed") for v in r.json()["data"]]
+
+
+def rename(c: httpx.Client, doctype: str, old: str, new: str) -> Result:
+    return result(c.post("/api/method/frappe.model.rename_doc.update_document_title",
+                         json={"doctype": doctype, "docname": old, "name": new}))
+
+
+def rename_cost_center(c: httpx.Client, old: str, new_title: str) -> Result:
+    return result(c.post("/api/method/erpnext.accounts.utils.update_cost_center", json={
+        "docname": old, "cost_center_name": new_title, "cost_center_number": "", "company": COMPANY, "merge": False}))

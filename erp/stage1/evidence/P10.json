@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P10@20261130T005719Z",
+  "evidence_id": "P10@20261130T023418Z",
   "checklist_row": 10,
   "question": "At which stages a budget Stop applies (MR, PO, actual expense); what is recorded on a Stop (row 2); budgets per fund (rows 4, 15); fund mandatory on GL (row 5).",
   "answer": "With applicable_on_* on, annual Stop blocks at all three stages: PO approval (417 BudgetError, PO stays Pending/docstatus 0, no Error Log row, nothing stored), MR submit (counts committed POs), and actual expense (Journal Entry submit). A Budget against the Fund dimension submits and is enforced on a Journal Entry line and on a PO whose item row carries the fund; the PO header fund is not copied to the item rows over REST, so a header-only fund PO is not checked. Fund mandatory for P&L (Accounting Dimension dimension_defaults.mandatory_for_pl) rejects a Journal Entry without a fund; a PO without a fund is still accepted (a PO makes no GL entry).",

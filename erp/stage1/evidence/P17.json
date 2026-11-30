@@ -1,0 +1,37 @@
+{
+  "evidence_id": "P17@20261130T023423Z",
+  "checklist_row": 17,
+  "question": "How a concurrent edit behaves (two sessions saving the same workflow).",
+  "answer": "Workflow and submitted Budget behave like P03: a save that sends the `modified` it read is rejected (417 TimestampMismatchError) once the other session has saved; a save without `modified` silently overwrites the other session (last write wins). Two approvers acting on one PO: the second gets 417 'Not a valid Workflow Action' (apply_workflow reloads the document).",
+  "site": "harrison-probe.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "workflow": {
+      "A_with_modified": 200,
+      "B_stale_modified": [
+        417,
+        "TimestampMismatchError"
+      ],
+      "after_B_refused": "doc.grand_total < 4000",
+      "B_without_modified": 200,
+      "final (A's edit lost)": "doc.grand_total < 3000"
+    },
+    "budget": {
+      "A": 200,
+      "B_stale": [
+        417,
+        "TimestampMismatchError"
+      ],
+      "B_without_modified": 200,
+      "final": "Ignore"
+    },
+    "approve_then_reject": [
+      200,
+      417,
+      "WorkflowTransitionError"
+    ]
+  }
+}

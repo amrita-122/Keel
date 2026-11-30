@@ -1,0 +1,158 @@
+{
+  "evidence_id": "P21@20261130T023426Z",
+  "checklist_row": 21,
+  "question": "Minimal role that can read Workflow, Budget, Role Permission, Server Script, Property Setter, Custom Field, Error Log and Version without System Manager, and can it write through whitelisted methods?",
+  "answer": "Standard role `Auditor` plus a Custom DocPerm read row per doctype reads Workflow, Budget, Server Script, Property Setter, Custom Field, Error Log, Version and the managed transaction doctypes, without System Manager. Role permissions are readable per doctype through frappe.desk.form.load.getdoctype (meta permissions), not through the Custom DocPerm or DocType lists (403 even with a read row). Which user holds which role: the User record's roles table is permlevel 1 and comes back empty, but frappe.client.get_list on Has Role (parent User) returns every role holder. Writes: config and transaction writes tested were refused, but the read-only role can add a comment, self-assign the document (ToDo), like it and save its own user settings. So 'no write path' holds for configuration, not for collaboration records.",
+  "site": "harrison-probe.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "reads": {
+      "auditor_role_only": {
+        "Workflow": 403,
+        "Budget": 403,
+        "Server Script": 403,
+        "Property Setter": 403,
+        "Custom Field": 403,
+        "Error Log": 403,
+        "Version": 403,
+        "Purchase Order": 403,
+        "Cost Center": 200,
+        "Accounting Dimension": 403,
+        "Fund": 403,
+        "User": 200,
+        "Custom DocPerm": 403,
+        "DocType": 403
+      },
+      "after_custom_docperm_read": {
+        "Workflow": 200,
+        "Budget": 200,
+        "Server Script": 200,
+        "Property Setter": 200,
+        "Custom Field": 200,
+        "Error Log": 200,
+        "Version": 200,
+        "Purchase Order": 200,
+        "Cost Center": 200,
+        "Accounting Dimension": 200,
+        "Fund": 200,
+        "User": 200,
+        "Custom DocPerm": 403,
+        "DocType": 403
+      },
+      "getdoctype_permissions_PO": [
+        [
+          "Stock User",
+          0,
+          0
+        ],
+        [
+          "Purchase User",
+          0,
+          1
+        ],
+        [
+          "Purchase Manager",
+          1,
+          0
+        ],
+        [
+          "Purchase Manager",
+          0,
+          1
+        ],
+        [
+          "Auditor",
+          0,
+          0
+        ]
+      ],
+      "User_doc_roles_table": "empty (roles field is permlevel 1)",
+      "approver_role_holders_via_get_list_Has_Role": [
+        [
+          "clerk@harrison.example",
+          "Accounts Manager"
+        ],
+        [
+          "clerk@harrison.example",
+          "Purchase Manager"
+        ],
+        [
+          "dept.head@harrison.example",
+          "Purchase Manager"
+        ],
+        [
+          "finance@harrison.example",
+          "Accounts Manager"
+        ]
+      ]
+    },
+    "write_attempts": {
+      "frappe.client.set_value": [
+        403,
+        "PermissionError"
+      ],
+      "frappe.desk.form.save.savedocs": [
+        403,
+        "PermissionError"
+      ],
+      "frappe.client.insert": [
+        403,
+        "PermissionError"
+      ],
+      "frappe.client.delete": [
+        403,
+        "PermissionError"
+      ],
+      "frappe.model.workflow.apply_workflow": [
+        417,
+        "WorkflowTransitionError"
+      ],
+      "erpnext.accounts.utils.update_cost_center": [
+        403,
+        "PermissionError"
+      ],
+      "frappe.model.rename_doc.update_document_title": [
+        403,
+        "PermissionError"
+      ],
+      "frappe.desk.reportview.delete_items": [
+        200,
+        null
+      ],
+      "frappe.desk.doctype.tag.tag.add_tag": [
+        403,
+        "PermissionError"
+      ],
+      "frappe.core.page.permission_manager.permission_manager.update": [
+        403,
+        "PermissionError"
+      ],
+      "frappe.desk.form.utils.add_comment": [
+        200,
+        null
+      ],
+      "frappe.desk.form.assign_to.add": [
+        200,
+        null
+      ],
+      "frappe.desk.like.toggle_like": [
+        200,
+        null
+      ],
+      "frappe.model.utils.user_settings.save": [
+        200,
+        null
+      ]
+    },
+    "rows_written_by_auditor_on_PO": [
+      "Assigned",
+      "Comment",
+      "Like",
+      "ToDo"
+    ],
+    "config_unchanged": true
+  }
+}
