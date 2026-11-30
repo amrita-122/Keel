@@ -71,7 +71,7 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 ## E. Close the phase
 | id | Task | Status |
 |---|---|---|
-| C1 | Every stage1-findings row answered with evidence, or explicitly marked unknown with the reason | todo |
-| C2 | Each answer that changes the design → an item in pending-decisions.md (not edited into the brief) | todo |
-| C3 | Write `docs/phase-reports/phase-1.md` | todo |
+| C1 | Every stage1-findings row answered with evidence, or explicitly marked unknown with the reason | done: 22/22 answered (row 18 partial, placeholder); evidence files checked |
+| C2 | Each answer that changes the design → an item in pending-decisions.md (not edited into the brief) | done: D-14–D-18, ADR 0006 |
+| C3 | Write `docs/phase-reports/phase-1.md` | done 2026-11-30 |
 | C4 | Update status.md; present the Phase 2 proposal and wait. Include the D-15 audit checks | todo |

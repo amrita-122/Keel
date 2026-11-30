@@ -6,30 +6,19 @@ cost, security and maintenance impact. Nothing here is applied until it is appro
 
 **Open items:**
 
-### D-17 · Live Harrison differs from the case-001 documents in more than the planted threshold (found 2026-11-29)
-**Problem.** Slice 1 expects live to match the documents except the planted $5,000 vs $2,500 (roadmap). Today it differs in:
+### D-18 · Brief errata found in stage 1 (found 2026-11-29)
+**Problem.** Some brief statements are contradicted by stage-1 evidence. None changes the architecture or §19, so these are
+errata, handled like D-12 (recorded in [architecture-review.md](architecture-review.md); the brief stays unchanged):
+1. §9 evidence table, "Technical failure → Error Log entry linked to the document": not recorded (row 14). Already covered by ADR 0006.
+2. §9 expected outcome "invalid amount (zero, negative) → rejected": negative yes, **zero is accepted** and can be approved (row 22).
+3. "No write path" for the read-only inspection role: true for configuration only; the role can add comments, ToDo
+   assignments and likes (row 21). Claims must say "no configuration write path".
+4. §3 "Segregation of duties … possibly native": native only inside `apply_workflow`; a plain submit skips it (row 6, D-15).
+- **Recommendation:** add these four as an "Errata from stage 1" list in architecture-review.md, and let Phase 2 scenario
+  expectations follow the evidence. Cost, security, maintenance: none. Amrita decides.
 
-| # | Documents (bench/cases/001) | Live harrison.localhost | Kind |
-|---|---|---|---|
-| 1 | Tier 1 ≤ $2,500 Department Head | `< 5000` Purchase Manager | **planted (keep)** |
-| 2 | Self-approval forbidden (policy 5.4) | allowed (D-15 = B) | real defect, kept by D-15 |
-| 3 | 6 departments: Clerk and Administration, Finance, Human Resources, Public Works, Parks and Recreation, Fire Services | cost centres Sales, Marketing, Accounting, Human Resource (+ Main) | structure |
-| 4 | 40 budget lines, accounts `10-<dept>-<object>` (19 object codes), annual Stop, no monthly limit | 4 budgets, 2 accounts from the standard chart, monthly Warn | structure / budgets |
-| 5 | Tier 3 > $25,000 CAO | no tier 3, no CAO role or user | approval rule |
-| 6 | Department Heads approve their own department only (5.2) | one Purchase Manager approves every department | approval scope |
-| 7 | Next-tier approval when self-requisitioned; emergency purchases; quotations | not configurable natively | open questions for Keel, not config |
-
-Options:
-- **A. Align live now** (rows 3–6) with a script tested on a clone first, like rows 38–43. Pro: Slice 1 shows the planted
-  mismatch plus only the D-15 defect. Con: a large Claude-made change to the "hand-built" site, and it duplicates what
-  the Phase 2 config engine is for.
-- **B. Build the aligned Harrison with the Phase 2 config engine**, from a requirements spec for case 001, then re-plant
-  $5,000 by hand. Pro: the engine's own "done when" (build a site from the spec) gets a real target; no throwaway
-  script. Con: until then, an audit of live reports rows 3–6 too.
-- **C. Keep rows 3–6 as findings.** Con: Slice 1 stops being "one planted mismatch"; the demo is noisy.
-- **Recommendation: B**, decided in the Phase 2 proposal. Nothing in Phase 1 needs rows 3–6 aligned (S4 already shows a
-  $3,000 PO going to the department head, P09). Cost: none now. Security: none. Maintenance: B avoids a one-off script.
-
+Resolved 2026-11-29: D-17 → option B. The aligned Harrison is built by the Phase 2 config engine from a case-001 spec,
+then $5,000 is re-planted; until then an audit of live also reports the structure differences. Goes into the Phase 2 proposal.
 
 Resolved 2026-11-29: D-16 → option B, recorded as [ADR 0006](adr/0006-keel-evidence-built-for-demo.md).
 
