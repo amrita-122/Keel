@@ -130,3 +130,41 @@ def journal_entry(admin: httpx.Client, amount: float, cc: str, fund: str | None 
             row["fund"] = fund
     return result(admin.post("/api/resource/Journal Entry", json={
         "company": COMPANY, "posting_date": DATE, "voucher_type": "Journal Entry", "accounts": rows, "docstatus": 1}))
+
+
+_ROW_META = {"name", "owner", "creation", "modified", "modified_by", "parent", "parentfield", "parenttype", "idx",
+             "doctype", "docstatus"}
+
+
+def workflow_snapshot(admin: httpx.Client) -> dict[str, list[dict[str, Any]]]:
+    """States and transitions without row ids. Re-sending old row ids for deleted rows returned 200 but did not
+    re-create them (seen 2026-11-29), so a restore must send fresh rows."""
+    wf = get(admin, "Workflow", WORKFLOW)
+    return {k: [{f: v for f, v in row.items() if f not in _ROW_META} for row in wf[k]] for k in ("states", "transitions")}
+
+
+def workflow_restore(admin: httpx.Client, snap: dict[str, list[dict[str, Any]]]) -> None:
+    r = admin.put(f"/api/resource/Workflow/{WORKFLOW}", json=snap)
+    if r.status_code != 200 or workflow_snapshot(admin) != snap:
+        raise ProbeError("workflow restore did not reproduce the snapshot")
+
+
+def trace(admin: httpx.Client, name: str) -> dict[str, Any]:
+    """Everything ERPNext stores about one PO that could tell its evidence state."""
+    def rows(doctype: str, filters: list[list[Any]], fields: list[str]) -> list[dict[str, Any]]:
+        r = admin.get(f"/api/resource/{doctype}", params={"filters": json.dumps(filters), "fields": json.dumps(fields),
+                                                         "limit_page_length": 100, "order_by": "creation asc"})
+        r.raise_for_status()
+        return r.json()["data"]
+    return {
+        "po": list(state(admin, name)),
+        "versions": [[v["owner"], json.loads(v["data"]).get("changed")] for v in
+                     rows("Version", [["ref_doctype", "=", "Purchase Order"], ["docname", "=", name]], ["owner", "data"])],
+        "workflow_comments": [[c["content"], c["owner"]] for c in
+                              rows("Comment", [["reference_doctype", "=", "Purchase Order"], ["reference_name", "=", name],
+                                               ["comment_type", "=", "Workflow"]], ["content", "owner"])],
+        "workflow_actions": sorted([w["workflow_state"], w["status"]] for w in
+                                   rows("Workflow Action", [["reference_doctype", "=", "Purchase Order"],
+                                                            ["reference_name", "=", name]], ["workflow_state", "status"])),
+        "error_log_rows": len(rows("Error Log", [["reference_name", "=", name]], ["name"])),
+    }

@@ -49,8 +49,8 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 | P10 | 10 Stages where a budget Stop applies | done: pytest `test_p10_budget.py` (MR, PO, Journal Entry) |
 | P11 | 11 Rename API on Cost Center and other managed doctypes | todo |
 | P12 | 12 Disable email and pause the scheduler on one site after restore | done (row 12) |
-| P13 | 13 Workflow transitions via API; documents in a removed state | todo |
-| P14 | 14 The five evidence states: where recorded, and whether they can be told apart | todo |
+| P13 | 13 Workflow transitions via API; documents in a removed state | done: pytest `test_p13_p14_evidence.py` |
+| P14 | 14 The five evidence states: where recorded, and whether they can be told apart | done: pytest `test_p13_p14_evidence.py`; 2 of 5 not distinguishable → D-16 |
 | P15 | 15 Budget checks at MR/PO; budgets per fund | done: pytest `test_p10_budget.py` |
 | P16 | 16 Native temporary delegation | todo |
 | P17 | 17 Concurrent edit of the same workflow | todo |
@@ -74,4 +74,4 @@ plus a recorded answer with evidence id and versions. Where the probe is a UI ob
 | C1 | Every stage1-findings row answered with evidence, or explicitly marked unknown with the reason | todo |
 | C2 | Each answer that changes the design → an item in pending-decisions.md (not edited into the brief) | todo |
 | C3 | Write `docs/phase-reports/phase-1.md` | todo |
-| C4 | Update status.md; present the Phase 2 proposal and wait | todo |
+| C4 | Update status.md; present the Phase 2 proposal and wait. Include the D-15 audit checks | todo |

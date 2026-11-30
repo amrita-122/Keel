@@ -23,8 +23,8 @@ host `Apple M5, 24 GB, macOS 27.0` · image architecture `arm64, runs natively (
 | 10 | At which stages a budget Stop applies (Material Request, Purchase Order, actual expense). | **All three, each with its own `applicable_on_*` checkbox.** PO approval blocked; MR blocked, counting committed POs ("collectively"); actual expense: Journal Entry 4000 against Accounting 3600 blocked, 3000 then 1000 more blocked. `action_if_…_on_po = Stop` alone does nothing while the checkbox is 0 (live before D-14) | `erp/stage1/probes/test_p10_budget.py`, `evidence/P10.json` | 2026-11-29 | answered |
 | 11 | Whether the Frappe rename API works for Cost Center and other managed doctypes, and what it updates. | | | | open |
 | 12 | How to disable outgoing email and pause the scheduler on one site after a restore. | **Yes, per site.** Email: site config `mute_emails=1` (`frappe.are_emails_muted()`) plus DB default `suspend_email_queue=1` (checked in `email/queue.py` and `EmailQueue.can_send_now`). Scheduler: `bench --site X scheduler disable` (System Settings `enable_scheduler`, stored **in the DB**, so restore overwrites it and it must be set after) plus `scheduler pause` (site config `pause_scheduler`, survives a restore). On the clone, a `frappe.sendmail(now=True)` stayed `Not Sent` after `flush()`. Caveat: the clone also has no Email Account and no egress, so this run does not isolate the effect of the mute flag alone | `clone_live_to_scratch.sh` (hygiene step), `evidence/clone-harrison-clone.json`, mail probe 2026-11-29 | 2026-11-29 | answered |
-| 13 | How workflow transitions are triggered over the API, and what happens to documents sitting in a state that is removed. | | | | open |
-| 14 | For each of the five evidence states (never submitted, awaiting approval, rejected by an approver, blocked by budget, technical failure), where ERPNext records it, and whether the states can be told apart. | | | | open |
+| 13 | How workflow transitions are triggered over the API, and what happens to documents sitting in a state that is removed. | **Over REST:** `frappe.model.workflow.apply_workflow` (doc JSON + action) and `bulk_workflow_approval`; a plain submit or PUT can also move the state (row 6). Email-link actions not tested (email off). **Removed state:** the Workflow saves (200, no warning) while POs sit in that state. Those POs keep the old state, get no transitions, and every edit or submit fails with `<state> is not a valid Workflow State`, even for Administrator, until the state is restored | `erp/stage1/probes/test_p13_p14_evidence.py`, `evidence/P13.json` | 2026-11-29 | answered |
+| 14 | For each of the five evidence states (never submitted, awaiting approval, rejected by an approver, blocked by budget, technical failure), where ERPNext records it, and whether the states can be told apart. | **Three of five natively.** Never submitted = Draft, no Version, no Workflow comment. Awaiting approval = Pending, Version Draft→Pending, Workflow comment. Rejected = Rejected, Version and comment by the approver. **Budget-blocked is identical to awaiting approval**, and a **technical failure** (HTTP 500 from a failing transition condition) **is identical to never submitted**: 0 Error Log rows, nothing in the bench logs. Only the HTTP reply tells them apart. One kind of technical failure tested. See D-16 | `erp/stage1/probes/test_p13_p14_evidence.py`, `evidence/P14.json` | 2026-11-29 | answered |
 | 15 | Whether budget checks can apply at Material Request and Purchase Order stage, and whether budgets can be set per fund. | **Yes at MR and PO, when `applicable_on_material_request` / `applicable_on_purchase_order` are on.** Source rule (`budget.py:175`): MR requires PO and actual also on, and PO requires actual. Per fund: yes, see row 4 | `erp/stage1/probes/test_p10_budget.py`, `evidence/P10.json` | 2026-11-29 | answered |
 | 16 | Whether temporary delegation of approval authority exists natively. | | | | open |
 | 17 | How a concurrent edit behaves (two sessions saving the same workflow). | | | | open |
@@ -49,7 +49,10 @@ Approved 2026-11-24 (D-11). The reasons are in [architecture-review.md](architec
 
 ## Native limitations found
 - **Budget-blocked and awaiting-approval POs look identical in stored data** (both Pending, docstatus 0, no Error
-  Log row). Affects row 14 and Investigate (brief §9): Keel needs its own record of the attempt or the HTTP error. evidence/workflow-budget-20261129.json.
+  Log row). Affects row 14 and Investigate (brief §9): Keel needs its own record of the attempt or the HTTP error. Evidence P14.
+- **A technical failure leaves no trace.** A transition condition that raises gives HTTP 500 to the caller, and the PO
+  stays exactly like a never-submitted draft: no Version, no comment, no Error Log row. Brief §9 assumed an Error Log
+  entry linked to the document. Evidence P14. D-16.
 
 - **Workflow does not guard a plain submit.** Any user with Purchase Order submit permission can submit a Draft or Pending
   PO directly (`frappe.client.submit`, PUT `docstatus: 1`), and ERPNext sets the state to Approved. No approver, no amount
@@ -94,5 +97,10 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
   only on Approve/Reject. Seen 2026-11-29 (P06).
 - **Budget checkboxes are not editable after submit.** v16 has a "Revise Budget" button (`budget.revise_budget`): it
   cancels the budget and inserts a draft copy with `revision_of`, under a new number (not `-1`). Used for D-14.
+- **A broken condition on one transition breaks the whole workflow.** A raising condition on Pending → Approve also
+  made Draft → "Submit for Approval" fail with 500. Seen 2026-11-29 (P14).
+- **Child-table PUT can report success without writing.** Re-sending a Workflow's states with the row ids of rows
+  deleted earlier returned 200 but did not re-create them; sending the same rows without ids worked. Seen once on
+  2026-11-29, cause not investigated. A config engine must read back after every write.
 - **Setup wizard is not saved until the last button.** Nothing is written (no Company, `setup_complete = 0`) until the
   final step is submitted. Seen 2026-11-25 in the frontend access log.

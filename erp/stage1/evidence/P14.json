@@ -1,0 +1,188 @@
+{
+  "evidence_id": "P14@20261130T005720Z",
+  "checklist_row": 14,
+  "question": "For each of the five evidence states, where ERPNext records it, and whether they can be told apart.",
+  "answer": "Told apart natively: never submitted (Draft, no Version, no Workflow comment), awaiting approval (Pending, Version Draft->Pending, Workflow comment 'Pending'), rejected (Rejected state, Version and Workflow comment by the approver). NOT told apart: budget-blocked is identical to awaiting approval, and a technical failure (500 from a failing transition condition) is identical to never submitted. No Error Log row in either case, so the brief \u00a79 assumption that a technical failure leaves an Error Log entry linked to the document does not hold for this failure. Only the HTTP response distinguishes them.",
+  "site": "harrison-probe.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "never_submitted": {
+      "po": [
+        "Draft",
+        0,
+        1000.0
+      ],
+      "versions": [],
+      "workflow_comments": [],
+      "workflow_actions": [
+        [
+          "Draft",
+          "Open"
+        ]
+      ],
+      "error_log_rows": 0
+    },
+    "awaiting_approval": {
+      "po": [
+        "Pending",
+        0,
+        1000.0
+      ],
+      "versions": [
+        [
+          "requester@harrison.example",
+          [
+            [
+              "workflow_state",
+              "Draft",
+              "Pending"
+            ]
+          ]
+        ]
+      ],
+      "workflow_comments": [
+        [
+          "Pending",
+          "requester@harrison.example"
+        ]
+      ],
+      "workflow_actions": [
+        [
+          "Draft",
+          "Completed"
+        ],
+        [
+          "Pending",
+          "Open"
+        ]
+      ],
+      "error_log_rows": 0
+    },
+    "rejected": {
+      "po": [
+        "Rejected",
+        0,
+        1000.0
+      ],
+      "versions": [
+        [
+          "requester@harrison.example",
+          [
+            [
+              "workflow_state",
+              "Draft",
+              "Pending"
+            ]
+          ]
+        ],
+        [
+          "dept.head@harrison.example",
+          [
+            [
+              "workflow_state",
+              "Pending",
+              "Rejected"
+            ]
+          ]
+        ]
+      ],
+      "workflow_comments": [
+        [
+          "Pending",
+          "requester@harrison.example"
+        ],
+        [
+          "Rejected",
+          "dept.head@harrison.example"
+        ]
+      ],
+      "workflow_actions": [
+        [
+          "Draft",
+          "Completed"
+        ],
+        [
+          "Pending",
+          "Completed"
+        ]
+      ],
+      "error_log_rows": 0
+    },
+    "budget_blocked": {
+      "po": [
+        "Pending",
+        0,
+        6000.0
+      ],
+      "versions": [
+        [
+          "requester@harrison.example",
+          [
+            [
+              "workflow_state",
+              "Draft",
+              "Pending"
+            ]
+          ]
+        ]
+      ],
+      "workflow_comments": [
+        [
+          "Pending",
+          "requester@harrison.example"
+        ]
+      ],
+      "workflow_actions": [
+        [
+          "Draft",
+          "Completed"
+        ],
+        [
+          "Pending",
+          "Open"
+        ]
+      ],
+      "error_log_rows": 0,
+      "http": [
+        417,
+        "BudgetError"
+      ],
+      "error_log_added": 0
+    },
+    "technical_failure": {
+      "po": [
+        "Draft",
+        0,
+        1000.0
+      ],
+      "versions": [],
+      "workflow_comments": [],
+      "workflow_actions": [
+        [
+          "Draft",
+          "Open"
+        ]
+      ],
+      "error_log_rows": 0,
+      "how": "Approve condition raises; Submit for Approval fails",
+      "http": [
+        500,
+        "ZeroDivisionError"
+      ],
+      "error_log_added": 0
+    },
+    "identical_in_stored_data": [
+      [
+        "budget_blocked",
+        "awaiting_approval"
+      ],
+      [
+        "technical_failure",
+        "never_submitted"
+      ]
+    ]
+  }
+}
