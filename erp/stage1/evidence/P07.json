@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P07@20261130T040325Z",
+  "evidence_id": "P07@20261130T042512Z",
   "checklist_row": 7,
   "question": "Whether Track Changes can be switched on for Budget and Workflow so version history exists.",
   "answer": "Already on by default in v16 for Workflow and Budget (track_changes=1 in the doctype JSON); edits write Version rows, including allow-on-submit edits of a submitted Budget. Cost Center and the custom Fund doctype have it off; a Property Setter track_changes=1 (Customize Form) turns it on and later edits get Version rows. Changes made with frappe.db.set_value (e.g. inside update_cost_center) bypass Version.",

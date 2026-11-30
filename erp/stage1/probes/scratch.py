@@ -60,14 +60,18 @@ def _read_env_value(path: Path, key: str) -> str:
     raise ProbeError(f"{key} missing from {path}")
 
 
-def connect(site: str = "scratch-test.localhost", base_url: str = f"http://127.0.0.1:{SCRATCH_PORT}",
-            env_file: Path = SCRATCH_ENV) -> httpx.Client:
+def connect(
+    site: str = "scratch-test.localhost",
+    base_url: str = f"http://127.0.0.1:{SCRATCH_PORT}",
+    env_file: Path = SCRATCH_ENV,
+) -> httpx.Client:
     """Log in as Administrator on a scratch site and return a session client."""
     target = ScratchTarget(base_url=base_url, site=site, env_file=env_file)
     target.check()
     client = httpx.Client(base_url=base_url, headers={"Host": site}, timeout=TIMEOUT)
-    resp = client.post("/api/method/login",
-                       data={"usr": "Administrator", "pwd": _read_env_value(env_file, "ADMIN_PASSWORD")})
+    resp = client.post(
+        "/api/method/login", data={"usr": "Administrator", "pwd": _read_env_value(env_file, "ADMIN_PASSWORD")}
+    )
     if resp.status_code != 200:
         client.close()
         raise ProbeError(f"login to {site} failed: HTTP {resp.status_code}")  # body not echoed: may hold input
@@ -99,18 +103,25 @@ def exc_type(resp: httpx.Response) -> str | None:
         return None
 
 
-def record(probe_id: str, row: int, question: str, answer: str, observations: dict[str, Any],
-           client: httpx.Client) -> Path:
+def record(
+    probe_id: str, row: int, question: str, answer: str, observations: dict[str, Any], client: httpx.Client
+) -> Path:
     """Write the evidence file for one probe run. No cookies, headers or passwords are stored."""
     EVIDENCE_DIR.mkdir(exist_ok=True)
     out = EVIDENCE_DIR / f"{probe_id}.json"
-    out.write_text(json.dumps({
-        "evidence_id": f"{probe_id}@{dt.datetime.now(dt.UTC).strftime('%Y%m%dT%H%M%SZ')}",
-        "checklist_row": row,
-        "question": question,
-        "answer": answer,
-        "site": client.headers["Host"],
-        "versions": versions(client),
-        "observations": observations,
-    }, indent=2) + "\n")
+    out.write_text(
+        json.dumps(
+            {
+                "evidence_id": f"{probe_id}@{dt.datetime.now(dt.UTC).strftime('%Y%m%dT%H%M%SZ')}",
+                "checklist_row": row,
+                "question": question,
+                "answer": answer,
+                "site": client.headers["Host"],
+                "versions": versions(client),
+                "observations": observations,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     return out

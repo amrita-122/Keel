@@ -57,12 +57,24 @@ def state(admin: httpx.Client, name: str) -> tuple[str, int, float]:
     return d["workflow_state"], d["docstatus"], d["grand_total"]
 
 
-def create_po(c: httpx.Client, item: str, supplier: str, amount: float, cc: str = NO_BUDGET_CC,
-              fund: str | None = None) -> dict[str, Any]:
-    row: dict[str, Any] = {"item_code": item, "qty": 1, "rate": amount, "schedule_date": DUE, "cost_center": cc,
-                           "expense_account": EXPENSE}
-    body: dict[str, Any] = {"supplier": supplier, "company": COMPANY, "transaction_date": DATE, "schedule_date": DUE,
-                            "items": [row]}
+def create_po(
+    c: httpx.Client, item: str, supplier: str, amount: float, cc: str = NO_BUDGET_CC, fund: str | None = None
+) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "item_code": item,
+        "qty": 1,
+        "rate": amount,
+        "schedule_date": DUE,
+        "cost_center": cc,
+        "expense_account": EXPENSE,
+    }
+    body: dict[str, Any] = {
+        "supplier": supplier,
+        "company": COMPANY,
+        "transaction_date": DATE,
+        "schedule_date": DUE,
+        "items": [row],
+    }
     if fund:
         body["fund"] = row["fund"] = fund
     r = c.post("/api/resource/Purchase Order", json=body)
@@ -74,8 +86,9 @@ def create_po(c: httpx.Client, item: str, supplier: str, amount: float, cc: str 
 def act(c: httpx.Client, admin: httpx.Client, name: str, action: str) -> Result:
     """apply_workflow as the user behind `c`, on the current saved version of the PO."""
     doc = get(admin, "Purchase Order", name)
-    return result(c.post("/api/method/frappe.model.workflow.apply_workflow",
-                         json={"doc": json.dumps(doc), "action": action}))
+    return result(
+        c.post("/api/method/frappe.model.workflow.apply_workflow", json={"doc": json.dumps(doc), "action": action})
+    )
 
 
 def submit_direct(c: httpx.Client, admin: httpx.Client, name: str) -> Result:
@@ -84,8 +97,15 @@ def submit_direct(c: httpx.Client, admin: httpx.Client, name: str) -> Result:
     return result(c.post("/api/method/frappe.client.submit", json={"doc": json.dumps(doc)}))
 
 
-def pending_po(c: httpx.Client, admin: httpx.Client, item: str, supplier: str, amount: float,
-               cc: str = NO_BUDGET_CC, fund: str | None = None) -> str:
+def pending_po(
+    c: httpx.Client,
+    admin: httpx.Client,
+    item: str,
+    supplier: str,
+    amount: float,
+    cc: str = NO_BUDGET_CC,
+    fund: str | None = None,
+) -> str:
     name = create_po(c, item, supplier, amount, cc, fund)["name"]
     r = act(c, admin, name, "Submit for Approval")
     if not r.ok:
@@ -94,17 +114,27 @@ def pending_po(c: httpx.Client, admin: httpx.Client, item: str, supplier: str, a
 
 
 def count(admin: httpx.Client, doctype: str, filters: list[list[Any]] | None = None) -> int:
-    r = admin.get("/api/method/frappe.client.get_count",
-                  params={"doctype": doctype, "filters": json.dumps(filters or [])})
+    r = admin.get(
+        "/api/method/frappe.client.get_count", params={"doctype": doctype, "filters": json.dumps(filters or [])}
+    )
     r.raise_for_status()
     return int(r.json()["message"])
 
 
 def workflow_comments(admin: httpx.Client, name: str) -> list[str]:
-    r = admin.get("/api/resource/Comment", params={
-        "filters": json.dumps([["reference_doctype", "=", "Purchase Order"], ["reference_name", "=", name],
-                               ["comment_type", "=", "Workflow"]]),
-        "fields": json.dumps(["content"])})
+    r = admin.get(
+        "/api/resource/Comment",
+        params={
+            "filters": json.dumps(
+                [
+                    ["reference_doctype", "=", "Purchase Order"],
+                    ["reference_name", "=", name],
+                    ["comment_type", "=", "Workflow"],
+                ]
+            ),
+            "fields": json.dumps(["content"]),
+        },
+    )
     r.raise_for_status()
     return [c["content"] for c in r.json()["data"]]
 
@@ -128,19 +158,42 @@ def journal_entry(admin: httpx.Client, amount: float, cc: str, fund: str | None 
     if fund:
         for row in rows:
             row["fund"] = fund
-    return result(admin.post("/api/resource/Journal Entry", json={
-        "company": COMPANY, "posting_date": DATE, "voucher_type": "Journal Entry", "accounts": rows, "docstatus": 1}))
+    return result(
+        admin.post(
+            "/api/resource/Journal Entry",
+            json={
+                "company": COMPANY,
+                "posting_date": DATE,
+                "voucher_type": "Journal Entry",
+                "accounts": rows,
+                "docstatus": 1,
+            },
+        )
+    )
 
 
-_ROW_META = {"name", "owner", "creation", "modified", "modified_by", "parent", "parentfield", "parenttype", "idx",
-             "doctype", "docstatus"}
+_ROW_META = {
+    "name",
+    "owner",
+    "creation",
+    "modified",
+    "modified_by",
+    "parent",
+    "parentfield",
+    "parenttype",
+    "idx",
+    "doctype",
+    "docstatus",
+}
 
 
 def workflow_snapshot(admin: httpx.Client) -> dict[str, list[dict[str, Any]]]:
     """States and transitions without row ids. Re-sending old row ids for deleted rows returned 200 but did not
     re-create them (seen 2026-11-29), so a restore must send fresh rows."""
     wf = get(admin, "Workflow", WORKFLOW)
-    return {k: [{f: v for f, v in row.items() if f not in _ROW_META} for row in wf[k]] for k in ("states", "transitions")}
+    return {
+        k: [{f: v for f, v in row.items() if f not in _ROW_META} for row in wf[k]] for k in ("states", "transitions")
+    }
 
 
 def workflow_restore(admin: httpx.Client, snap: dict[str, list[dict[str, Any]]]) -> None:
@@ -151,29 +204,58 @@ def workflow_restore(admin: httpx.Client, snap: dict[str, list[dict[str, Any]]])
 
 def trace(admin: httpx.Client, name: str) -> dict[str, Any]:
     """Everything ERPNext stores about one PO that could tell its evidence state."""
+
     def rows(doctype: str, filters: list[list[Any]], fields: list[str]) -> list[dict[str, Any]]:
-        r = admin.get(f"/api/resource/{doctype}", params={"filters": json.dumps(filters), "fields": json.dumps(fields),
-                                                         "limit_page_length": 100, "order_by": "creation asc"})
+        r = admin.get(
+            f"/api/resource/{doctype}",
+            params={
+                "filters": json.dumps(filters),
+                "fields": json.dumps(fields),
+                "limit_page_length": 100,
+                "order_by": "creation asc",
+            },
+        )
         r.raise_for_status()
         return r.json()["data"]
+
     return {
         "po": list(state(admin, name)),
-        "versions": [[v["owner"], json.loads(v["data"]).get("changed")] for v in
-                     rows("Version", [["ref_doctype", "=", "Purchase Order"], ["docname", "=", name]], ["owner", "data"])],
-        "workflow_comments": [[c["content"], c["owner"]] for c in
-                              rows("Comment", [["reference_doctype", "=", "Purchase Order"], ["reference_name", "=", name],
-                                               ["comment_type", "=", "Workflow"]], ["content", "owner"])],
-        "workflow_actions": sorted([w["workflow_state"], w["status"]] for w in
-                                   rows("Workflow Action", [["reference_doctype", "=", "Purchase Order"],
-                                                            ["reference_name", "=", name]], ["workflow_state", "status"])),
+        "versions": [
+            [v["owner"], json.loads(v["data"]).get("changed")]
+            for v in rows(
+                "Version", [["ref_doctype", "=", "Purchase Order"], ["docname", "=", name]], ["owner", "data"]
+            )
+        ],
+        "workflow_comments": [
+            [c["content"], c["owner"]]
+            for c in rows(
+                "Comment",
+                [
+                    ["reference_doctype", "=", "Purchase Order"],
+                    ["reference_name", "=", name],
+                    ["comment_type", "=", "Workflow"],
+                ],
+                ["content", "owner"],
+            )
+        ],
+        "workflow_actions": sorted(
+            [w["workflow_state"], w["status"]]
+            for w in rows(
+                "Workflow Action",
+                [["reference_doctype", "=", "Purchase Order"], ["reference_name", "=", name]],
+                ["workflow_state", "status"],
+            )
+        ),
         "error_log_rows": len(rows("Error Log", [["reference_name", "=", name]], ["name"])),
     }
 
 
 def budget_for(admin: httpx.Client, cost_center: str) -> str:
     """Name of the submitted budget on a cost centre (names change on each revise, so never hard-coded)."""
-    r = admin.get("/api/resource/Budget", params={"filters": json.dumps([["cost_center", "=", cost_center],
-                                                                        ["docstatus", "=", 1]])})
+    r = admin.get(
+        "/api/resource/Budget",
+        params={"filters": json.dumps([["cost_center", "=", cost_center], ["docstatus", "=", 1]])},
+    )
     r.raise_for_status()
     names = [d["name"] for d in r.json()["data"]]
     if len(names) != 1:
@@ -182,18 +264,38 @@ def budget_for(admin: httpx.Client, cost_center: str) -> str:
 
 
 def versions_of(admin: httpx.Client, doctype: str, name: str) -> list[Any]:
-    r = admin.get("/api/resource/Version", params={
-        "filters": json.dumps([["ref_doctype", "=", doctype], ["docname", "=", name]]),
-        "fields": json.dumps(["data"]), "order_by": "creation asc", "limit_page_length": 500})
+    r = admin.get(
+        "/api/resource/Version",
+        params={
+            "filters": json.dumps([["ref_doctype", "=", doctype], ["docname", "=", name]]),
+            "fields": json.dumps(["data"]),
+            "order_by": "creation asc",
+            "limit_page_length": 500,
+        },
+    )
     r.raise_for_status()
     return [json.loads(v["data"]).get("changed") for v in r.json()["data"]]
 
 
 def rename(c: httpx.Client, doctype: str, old: str, new: str) -> Result:
-    return result(c.post("/api/method/frappe.model.rename_doc.update_document_title",
-                         json={"doctype": doctype, "docname": old, "name": new}))
+    return result(
+        c.post(
+            "/api/method/frappe.model.rename_doc.update_document_title",
+            json={"doctype": doctype, "docname": old, "name": new},
+        )
+    )
 
 
 def rename_cost_center(c: httpx.Client, old: str, new_title: str) -> Result:
-    return result(c.post("/api/method/erpnext.accounts.utils.update_cost_center", json={
-        "docname": old, "cost_center_name": new_title, "cost_center_number": "", "company": COMPANY, "merge": False}))
+    return result(
+        c.post(
+            "/api/method/erpnext.accounts.utils.update_cost_center",
+            json={
+                "docname": old,
+                "cost_center_name": new_title,
+                "cost_center_number": "",
+                "company": COMPANY,
+                "merge": False,
+            },
+        )
+    )

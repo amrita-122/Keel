@@ -23,23 +23,39 @@ OBS14: dict[str, Any] = {}
 @pytest.fixture(scope="module", autouse=True)
 def evidence(admin: httpx.Client) -> Iterator[None]:
     yield
-    record("P14", 14, "For each of the five evidence states, where ERPNext records it, and whether they can be told apart.",
-           ANSWER14, OBS14, admin)
-    record("P13", 13, "How workflow transitions are triggered over the API, and what happens to documents in a removed state.",
-           ANSWER13, OBS13, admin)
+    record(
+        "P14",
+        14,
+        "For each of the five evidence states, where ERPNext records it, and whether they can be told apart.",
+        ANSWER14,
+        OBS14,
+        admin,
+    )
+    record(
+        "P13",
+        13,
+        "How workflow transitions are triggered over the API, and what happens to documents in a removed state.",
+        ANSWER13,
+        OBS13,
+        admin,
+    )
 
 
-ANSWER14 = ("Told apart natively: never submitted (Draft, no Version, no Workflow comment), awaiting approval (Pending, "
-            "Version Draft->Pending, Workflow comment 'Pending'), rejected (Rejected state, Version and Workflow comment "
-            "by the approver). NOT told apart: budget-blocked is identical to awaiting approval, and a technical failure "
-            "(500 from a failing transition condition) is identical to never submitted. No Error Log row in either "
-            "case, so the brief §9 assumption that a technical failure leaves an Error Log entry linked to the document "
-            "does not hold for this failure. Only the HTTP response distinguishes them.")
-ANSWER13 = ("Transitions over REST: frappe.model.workflow.apply_workflow (doc JSON + action) and bulk_workflow_approval; "
-            "a plain save/submit can also move the state (P06). Removing a state that documents are in is accepted "
-            "(Workflow save 200, no warning). Those documents keep the old state, get no transitions, and every save, "
-            "edit or submit fails with '<state> is not a valid Workflow State', even for Administrator, until the "
-            "state is restored.")
+ANSWER14 = (
+    "Told apart natively: never submitted (Draft, no Version, no Workflow comment), awaiting approval (Pending, "
+    "Version Draft->Pending, Workflow comment 'Pending'), rejected (Rejected state, Version and Workflow comment "
+    "by the approver). NOT told apart: budget-blocked is identical to awaiting approval, and a technical failure "
+    "(500 from a failing transition condition) is identical to never submitted. No Error Log row in either "
+    "case, so the brief §9 assumption that a technical failure leaves an Error Log entry linked to the document "
+    "does not hold for this failure. Only the HTTP response distinguishes them."
+)
+ANSWER13 = (
+    "Transitions over REST: frappe.model.workflow.apply_workflow (doc JSON + action) and bulk_workflow_approval; "
+    "a plain save/submit can also move the state (P06). Removing a state that documents are in is accepted "
+    "(Workflow save 200, no warning). Those documents keep the old state, get no transitions, and every save, "
+    "edit or submit fails with '<state> is not a valid Workflow State', even for Administrator, until the "
+    "state is restored."
+)
 
 
 def test_five_evidence_states(admin, cfg_users) -> None:
@@ -54,7 +70,11 @@ def test_five_evidence_states(admin, cfg_users) -> None:
     el0 = po.count(admin, "Error Log")
     r = po.act(u["finance"], admin, blocked, "Approve")
     assert (r.status, r.exc) == (417, "BudgetError")
-    t["budget_blocked"] = {**po.trace(admin, blocked), "http": [r.status, r.exc], "error_log_added": po.count(admin, "Error Log") - el0}
+    t["budget_blocked"] = {
+        **po.trace(admin, blocked),
+        "http": [r.status, r.exc],
+        "error_log_added": po.count(admin, "Error Log") - el0,
+    }
     snap = po.workflow_snapshot(admin)
     broken = po.get(admin, "Workflow", po.WORKFLOW)["transitions"]
     for row in broken:
@@ -69,22 +89,34 @@ def test_five_evidence_states(admin, cfg_users) -> None:
     finally:
         po.workflow_restore(admin, snap)
     assert (r.status, r.exc) == (500, "ZeroDivisionError")
-    t["technical_failure"] = {**po.trace(admin, tf), "how": "Approve condition raises; Submit for Approval fails",
-                              "http": [r.status, r.exc], "error_log_added": el_added}
+    t["technical_failure"] = {
+        **po.trace(admin, tf),
+        "how": "Approve condition raises; Submit for Approval fails",
+        "http": [r.status, r.exc],
+        "error_log_added": el_added,
+    }
 
     def stored(k: str) -> dict[str, Any]:
-        d = {f: v for f, v in t[k].items() if f in ("po", "versions", "workflow_comments", "workflow_actions", "error_log_rows")}
+        d = {
+            f: v
+            for f, v in t[k].items()
+            if f in ("po", "versions", "workflow_comments", "workflow_actions", "error_log_rows")
+        }
         d["po"] = d["po"][:2]
         d["versions"] = [c for _, c in d["versions"]]
         d["workflow_comments"] = [c for c, _ in d["workflow_comments"]]
         return d
+
     assert stored("budget_blocked") == stored("awaiting_approval")
     assert stored("technical_failure") == stored("never_submitted")
     assert t["budget_blocked"]["error_log_added"] == 0 and t["technical_failure"]["error_log_added"] == 0
     distinct = ["never_submitted", "awaiting_approval", "rejected"]
     assert len({repr(stored(k)) for k in distinct}) == 3
     OBS14.update(t)
-    OBS14["identical_in_stored_data"] = [["budget_blocked", "awaiting_approval"], ["technical_failure", "never_submitted"]]
+    OBS14["identical_in_stored_data"] = [
+        ["budget_blocked", "awaiting_approval"],
+        ["technical_failure", "never_submitted"],
+    ]
 
 
 def test_removed_state_strands_documents(admin, cfg_users) -> None:
@@ -94,8 +126,10 @@ def test_removed_state_strands_documents(admin, cfg_users) -> None:
     snap = po.workflow_snapshot(admin)
     out: dict[str, Any] = {}
     try:
-        cut = {"states": [s for s in snap["states"] if s["state"] != "Rejected"],
-               "transitions": [x for x in snap["transitions"] if x["next_state"] != "Rejected"]}
+        cut = {
+            "states": [s for s in snap["states"] if s["state"] != "Rejected"],
+            "transitions": [x for x in snap["transitions"] if x["next_state"] != "Rejected"],
+        }
         r = po.result(admin.put(f"/api/resource/Workflow/{po.WORKFLOW}", json=cut))
         assert r.ok and r.messages == []
         out["workflow_save_without_Rejected"] = [r.status, r.messages]
@@ -104,8 +138,12 @@ def test_removed_state_strands_documents(admin, cfg_users) -> None:
             e = po.result(c.put(f"/api/resource/Purchase Order/{rej}", json={"remarks": "probe edit"}))
             assert e.status == 417 and any("Rejected is not a valid Workflow State" in m for m in e.messages)
             out[f"{who}_edits_stranded_PO"] = [e.status, e.exc]
-        tr = po.result(u["requester"].post("/api/method/frappe.model.workflow.get_transitions",
-                                           json={"doc": po.json.dumps(po.get(admin, "Purchase Order", rej))}))
+        tr = po.result(
+            u["requester"].post(
+                "/api/method/frappe.model.workflow.get_transitions",
+                json={"doc": po.json.dumps(po.get(admin, "Purchase Order", rej))},
+            )
+        )
         out["transitions_for_stranded_PO"] = tr.data if tr.data is not None else []
     finally:
         po.workflow_restore(admin, snap)

@@ -19,14 +19,22 @@ OBS: dict[str, Any] = {}
 @pytest.fixture(scope="module", autouse=True)
 def evidence(admin: httpx.Client) -> Iterator[None]:
     yield
-    record("P09", 9, "Which approval shapes Workflow supports natively (amount conditions, parallel approvers).",
-           "Amount conditions route as configured: 4999.99 and 3000 -> Purchase Manager only; 5000 (inclusive) and "
-           "6000 -> Accounts Manager only; the wrong tier gets 417 'Not a valid Workflow Action'. One transition has "
-           "one allowed role, so parallel or multi-approver sign-off is not native (not probed further).", OBS, admin)
+    record(
+        "P09",
+        9,
+        "Which approval shapes Workflow supports natively (amount conditions, parallel approvers).",
+        "Amount conditions route as configured: 4999.99 and 3000 -> Purchase Manager only; 5000 (inclusive) and "
+        "6000 -> Accounts Manager only; the wrong tier gets 417 'Not a valid Workflow Action'. One transition has "
+        "one allowed role, so parallel or multi-approver sign-off is not native (not probed further).",
+        OBS,
+        admin,
+    )
 
 
-@pytest.mark.parametrize(("amount", "wrong", "right"), [
-    (3000, "finance", "head"), (4999.99, "finance", "head"), (5000, "head", "finance"), (6000, "head", "finance")])
+@pytest.mark.parametrize(
+    ("amount", "wrong", "right"),
+    [(3000, "finance", "head"), (4999.99, "finance", "head"), (5000, "head", "finance"), (6000, "head", "finance")],
+)
 def test_po_routes_by_amount(admin, cfg_users, amount: float, wrong: str, right: str) -> None:
     u, item, sup = cfg_users
     name = po.pending_po(u["requester"], admin, item, sup, amount)

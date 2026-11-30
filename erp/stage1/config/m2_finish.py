@@ -29,16 +29,33 @@ def _fund_doctype() -> None:
         frappe.delete_doc("DocType", "General Fund")
         done.append("deleted DocType 'General Fund' (0 records)")
     if not frappe.db.exists("DocType", "Fund"):
-        perms = [{"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "export": 1},
-                 {"role": "Accounts Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1}]
+        perms = [
+            {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "export": 1},
+            {"role": "Accounts Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1},
+        ]
         perms += [{"role": r, "read": 1, "report": 1} for r in ("Accounts User", REQUESTER, LOWER)]
-        frappe.get_doc({
-            "doctype": "DocType", "name": "Fund", "module": "Accounts", "custom": 1,
-            "autoname": "field:fund_name", "naming_rule": "By fieldname", "title_field": "fund_name",
-            "fields": [{"fieldname": "fund_name", "label": "Fund Name", "fieldtype": "Data",
-                        "reqd": 1, "unique": 1, "in_list_view": 1}],
-            "permissions": perms,
-        }).insert()
+        frappe.get_doc(
+            {
+                "doctype": "DocType",
+                "name": "Fund",
+                "module": "Accounts",
+                "custom": 1,
+                "autoname": "field:fund_name",
+                "naming_rule": "By fieldname",
+                "title_field": "fund_name",
+                "fields": [
+                    {
+                        "fieldname": "fund_name",
+                        "label": "Fund Name",
+                        "fieldtype": "Data",
+                        "reqd": 1,
+                        "unique": 1,
+                        "in_list_view": 1,
+                    }
+                ],
+                "permissions": perms,
+            }
+        ).insert()
         done.append("created DocType 'Fund' (field fund_name, named by it)")
     _repair_fund_doctype()
     if not frappe.db.exists("Fund", "General Fund"):
@@ -59,12 +76,23 @@ def _repair_fund_doctype() -> None:
         return
     old = [f.fieldname for f in dt.fields if f.fieldname != "fund_name"]
     values = {r.name: r.get("section_break_ni9e") for r in frappe.get_all("Fund", fields=["*"])}
-    for link_dt in frappe.get_all("Custom Field", filters={"options": "Fund", "fieldtype": "Link"}, fields=["dt", "fieldname"]):
+    for link_dt in frappe.get_all(
+        "Custom Field", filters={"options": "Fund", "fieldtype": "Link"}, fields=["dt", "fieldname"]
+    ):
         if frappe.db.table_exists(link_dt.dt) and frappe.db.exists(link_dt.dt, {link_dt.fieldname: ["is", "set"]}):
             frappe.throw(f"{link_dt.dt}.{link_dt.fieldname} already links to a Fund; not renaming funds")
     if not has_name_field:
-        dt.append("fields", {"fieldname": "fund_name", "label": "Fund Name", "fieldtype": "Data",
-                             "reqd": 1, "unique": 1, "in_list_view": 1})
+        dt.append(
+            "fields",
+            {
+                "fieldname": "fund_name",
+                "label": "Fund Name",
+                "fieldtype": "Data",
+                "reqd": 1,
+                "unique": 1,
+                "in_list_view": 1,
+            },
+        )
     dt.fields = [f for f in dt.fields if f.fieldname == "fund_name"]
     for i, f in enumerate(dt.fields, 1):
         f.idx = i
@@ -81,8 +109,17 @@ def _repair_fund_doctype() -> None:
 def _users() -> None:
     for email, first, last, roles in USERS:
         if not frappe.db.exists("User", email):
-            u = frappe.get_doc({"doctype": "User", "email": email, "first_name": first, "last_name": last,
-                                "user_type": "System User", "send_welcome_email": 0, "enabled": 1})
+            u = frappe.get_doc(
+                {
+                    "doctype": "User",
+                    "email": email,
+                    "first_name": first,
+                    "last_name": last,
+                    "user_type": "System User",
+                    "send_welcome_email": 0,
+                    "enabled": 1,
+                }
+            )
             u.insert()
             done.append(f"created User {email} (no password set)")
         u = frappe.get_doc("User", email)
@@ -115,8 +152,10 @@ def _workflow() -> None:
     if have_s == want_s and have_t == want_t:
         return
     wf.set("states", [{"state": s, "doc_status": d, "allow_edit": r, "send_email": send} for s, d, r in states])
-    wf.set("transitions", [{"state": a, "action": b, "next_state": c, "allowed": d, "condition": e}
-                           for a, b, c, d, e in transitions])
+    wf.set(
+        "transitions",
+        [{"state": a, "action": b, "next_state": c, "allowed": d, "condition": e} for a, b, c, d, e in transitions],
+    )
     wf.save()  # Document.save checks `modified` (stale-save rejection, stage-1 row 3)
     done.append("updated Workflow 'PO order': 4 states, 5 transitions")
 

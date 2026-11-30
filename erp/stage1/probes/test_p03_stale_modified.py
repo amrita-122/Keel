@@ -29,24 +29,33 @@ def test_p03_stale_modified_rejected_over_rest() -> None:
             after_b = c.get(f"/api/resource/ToDo/{name}").json()["data"]
 
             # C: a writer sends the current modified.
-            c_resp = c.put(f"/api/resource/ToDo/{name}",
-                           json={"description": "p03 fresh writer", "modified": after_b["modified"]})
+            c_resp = c.put(
+                f"/api/resource/ToDo/{name}", json={"description": "p03 fresh writer", "modified": after_b["modified"]}
+            )
 
             obs = {
                 "doctype": "ToDo",
                 "A_update_without_modified": {"status": a.status_code, "modified_changed": m2 != m1},
-                "B_update_with_stale_modified": {"status": b.status_code, "exc_type": exc_type(b),
-                                                 "description_after": after_b["description"]},
+                "B_update_with_stale_modified": {
+                    "status": b.status_code,
+                    "exc_type": exc_type(b),
+                    "description_after": after_b["description"],
+                },
                 "C_update_with_current_modified": {"status": c_resp.status_code, "exc_type": exc_type(c_resp)},
             }
             assert a.status_code == 200 and m2 != m1
             assert b.status_code == 417 and exc_type(b) == "TimestampMismatchError"
             assert after_b["description"] == "p03 second writer"  # B changed nothing
             assert c_resp.status_code == 200
-            record("P03", 3, QUESTION,
-                   "Yes, when the client sends it: PUT /api/resource with a stale `modified` is rejected "
-                   "(HTTP 417, TimestampMismatchError) and nothing is changed. A PUT that omits `modified` is "
-                   "accepted (last write wins), so compare-and-set only works if Keel always sends `modified`.",
-                   obs, c)
+            record(
+                "P03",
+                3,
+                QUESTION,
+                "Yes, when the client sends it: PUT /api/resource with a stale `modified` is rejected "
+                "(HTTP 417, TimestampMismatchError) and nothing is changed. A PUT that omits `modified` is "
+                "accepted (last write wins), so compare-and-set only works if Keel always sends `modified`.",
+                obs,
+                c,
+            )
         finally:
             c.delete(f"/api/resource/ToDo/{name}")

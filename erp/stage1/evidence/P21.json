@@ -1,5 +1,5 @@
 {
-  "evidence_id": "P21@20261130T040409Z",
+  "evidence_id": "P21@20261130T042554Z",
   "checklist_row": 21,
   "question": "Minimal role that can read Workflow, Budget, Role Permission, Server Script, Property Setter, Custom Field, Error Log and Version without System Manager, and can it write through whitelisted methods?",
   "answer": "Standard role `Auditor` plus a Custom DocPerm read row per doctype reads Workflow, Budget, Server Script, Property Setter, Custom Field, Error Log, Version and the managed transaction doctypes, without System Manager. Role permissions are readable per doctype through frappe.desk.form.load.getdoctype (meta permissions), not through the Custom DocPerm or DocType lists (403 even with a read row). Which user holds which role: the User record's roles table is permlevel 1 and comes back empty, but frappe.client.get_list on Has Role (parent User) returns every role holder. Writes: config and transaction writes tested were refused, but the read-only role can add a comment, self-assign the document (ToDo), like it and save its own user settings. So 'no write path' holds for configuration, not for collaboration records.",

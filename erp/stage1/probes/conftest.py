@@ -13,8 +13,11 @@ from probes.scratch import connect, connect_as
 
 CLONE = "harrison-probe.localhost"
 SCRIPT = Path(__file__).resolve().parents[1] / "clone_live_to_scratch.sh"
-USERS = {"requester": "requester@harrison.example", "head": "dept.head@harrison.example",
-         "finance": "finance@harrison.example"}
+USERS = {
+    "requester": "requester@harrison.example",
+    "head": "dept.head@harrison.example",
+    "finance": "finance@harrison.example",
+}
 
 
 @pytest.fixture(scope="session")
@@ -46,12 +49,23 @@ def users(admin: httpx.Client, clone: str) -> Iterator[dict[str, httpx.Client]]:
 @pytest.fixture(scope="session")
 def masters(admin: httpx.Client) -> dict[str, str]:
     """Minimal supplier and non-stock item on the clone, so purchase orders can be created."""
+
     def ensure(doctype: str, name: str, body: dict) -> None:
         if admin.get(f"/api/resource/{doctype}/{name}").status_code == 404:
             admin.post(f"/api/resource/{doctype}", json=body).raise_for_status()
+
     ensure("Supplier", "Probe Supplier", {"supplier_name": "Probe Supplier", "supplier_group": "All Supplier Groups"})
-    ensure("Item", "PROBE-SVC", {"item_code": "PROBE-SVC", "item_name": "Probe service", "item_group": "All Item Groups",
-                                 "is_stock_item": 0, "stock_uom": "Nos"})
+    ensure(
+        "Item",
+        "PROBE-SVC",
+        {
+            "item_code": "PROBE-SVC",
+            "item_name": "Probe service",
+            "item_group": "All Item Groups",
+            "is_stock_item": 0,
+            "stock_uom": "Nos",
+        },
+    )
     return {"supplier": "Probe Supplier", "item": "PROBE-SVC"}
 
 

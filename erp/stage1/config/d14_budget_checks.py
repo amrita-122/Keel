@@ -20,21 +20,43 @@ done: list[str] = []
 
 
 def _fix() -> None:
-    todo = frappe.get_all("Budget", filters={"docstatus": 1, "company": "Town of Harrison"},
-                          fields=["name", "applicable_on_material_request", "applicable_on_purchase_order",
-                                  "applicable_on_booking_actual_expenses"], order_by="name")
+    todo = frappe.get_all(
+        "Budget",
+        filters={"docstatus": 1, "company": "Town of Harrison"},
+        fields=[
+            "name",
+            "applicable_on_material_request",
+            "applicable_on_purchase_order",
+            "applicable_on_booking_actual_expenses",
+        ],
+        order_by="name",
+    )
     for b in todo:
         if b.applicable_on_material_request and b.applicable_on_purchase_order:
             continue
         if not b.applicable_on_booking_actual_expenses:
-            frappe.throw(f"{b.name}: actual-expense check is off; not changing a budget Amrita did not set up like the others")
+            frappe.throw(
+                f"{b.name}: actual-expense check is off; not changing a budget Amrita did not set up like the others"
+            )
         old = frappe.get_doc("Budget", b.name)
-        keep = {f: old.get(f) for f in ("budget_against", "cost_center", "account", "budget_amount", "from_fiscal_year",
-                                        "to_fiscal_year", "distribution_frequency", "action_if_annual_budget_exceeded_on_mr",
-                                        "action_if_accumulated_monthly_budget_exceeded_on_mr",
-                                        "action_if_annual_budget_exceeded_on_po",
-                                        "action_if_accumulated_monthly_budget_exceeded_on_po",
-                                        "action_if_annual_budget_exceeded", "action_if_accumulated_monthly_budget_exceeded")}
+        keep = {
+            f: old.get(f)
+            for f in (
+                "budget_against",
+                "cost_center",
+                "account",
+                "budget_amount",
+                "from_fiscal_year",
+                "to_fiscal_year",
+                "distribution_frequency",
+                "action_if_annual_budget_exceeded_on_mr",
+                "action_if_accumulated_monthly_budget_exceeded_on_mr",
+                "action_if_annual_budget_exceeded_on_po",
+                "action_if_accumulated_monthly_budget_exceeded_on_po",
+                "action_if_annual_budget_exceeded",
+                "action_if_accumulated_monthly_budget_exceeded",
+            )
+        }
         new = frappe.get_doc("Budget", revise_budget(b.name))
         new.applicable_on_material_request = 1
         new.applicable_on_purchase_order = 1
@@ -42,8 +64,10 @@ def _fix() -> None:
         changed = {f: (v, new.get(f)) for f, v in keep.items() if new.get(f) != v}
         if changed:
             frappe.throw(f"{new.name}: revise changed {changed}; rolling back")
-        done.append(f"{b.name} cancelled -> {new.name} submitted (MR + PO checks on; {new.cost_center}, "
-                    f"{new.account}, {new.budget_amount})")
+        done.append(
+            f"{b.name} cancelled -> {new.name} submitted (MR + PO checks on; {new.cost_center}, "
+            f"{new.account}, {new.budget_amount})"
+        )
 
 
 def run() -> None:

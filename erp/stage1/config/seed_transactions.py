@@ -21,8 +21,16 @@ for s in ("Probe Supplier",):
     if not frappe.db.exists("Supplier", s):
         frappe.get_doc({"doctype": "Supplier", "supplier_name": s, "supplier_group": "All Supplier Groups"}).insert()
 if not frappe.db.exists("Item", "PROBE-SVC"):
-    frappe.get_doc({"doctype": "Item", "item_code": "PROBE-SVC", "item_name": "Probe service", "item_group": "All Item Groups",
-                    "is_stock_item": 0, "stock_uom": "Nos"}).insert()
+    frappe.get_doc(
+        {
+            "doctype": "Item",
+            "item_code": "PROBE-SVC",
+            "item_name": "Probe service",
+            "item_group": "All Item Groups",
+            "is_stock_item": 0,
+            "stock_uom": "Nos",
+        }
+    ).insert()
 
 
 def day(i: int) -> str:
@@ -31,16 +39,35 @@ def day(i: int) -> str:
 
 for i in range(N_JE):
     amt = 10 + (i % 90)
-    frappe.get_doc({"doctype": "Journal Entry", "company": COMPANY, "posting_date": day(i), "voucher_type": "Journal Entry",
-                    "accounts": [{"account": EXP, "debit_in_account_currency": amt, "cost_center": CC},
-                                 {"account": CASH, "credit_in_account_currency": amt, "cost_center": CC}]}).submit()
+    frappe.get_doc(
+        {
+            "doctype": "Journal Entry",
+            "company": COMPANY,
+            "posting_date": day(i),
+            "voucher_type": "Journal Entry",
+            "accounts": [
+                {"account": EXP, "debit_in_account_currency": amt, "cost_center": CC},
+                {"account": CASH, "credit_in_account_currency": amt, "cost_center": CC},
+            ],
+        }
+    ).submit()
     if i % 200 == 199:
         frappe.db.commit()
 for i in range(N_PI):
-    frappe.get_doc({"doctype": "Purchase Invoice", "supplier": "Probe Supplier", "company": COMPANY, "posting_date": day(i),
-                    "set_posting_time": 1, "bill_no": f"SEED-{i:05d}", "bill_date": day(i),
-                    "items": [{"item_code": "PROBE-SVC", "qty": 1, "rate": 20 + (i % 50), "cost_center": CC,
-                               "expense_account": EXP}]}).submit()
+    frappe.get_doc(
+        {
+            "doctype": "Purchase Invoice",
+            "supplier": "Probe Supplier",
+            "company": COMPANY,
+            "posting_date": day(i),
+            "set_posting_time": 1,
+            "bill_no": f"SEED-{i:05d}",
+            "bill_date": day(i),
+            "items": [
+                {"item_code": "PROBE-SVC", "qty": 1, "rate": 20 + (i % 50), "cost_center": CC, "expense_account": EXP}
+            ],
+        }
+    ).submit()
     if i % 200 == 199:
         frappe.db.commit()
 frappe.db.commit()

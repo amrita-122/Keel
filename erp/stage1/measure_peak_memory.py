@@ -32,24 +32,43 @@ def mib(s: str) -> float:
     m = re.fullmatch(r"([\d.]+)\s*([KMG]i?B|B)", s.strip())
     if not m:
         raise ValueError(f"unparsed memory value {s!r}")
-    return float(m.group(1)) * UNITS[m.group(2).replace("KB", "KiB").replace("MB", "MiB").replace("GB", "GiB")] / 1024**2
+    return (
+        float(m.group(1)) * UNITS[m.group(2).replace("KB", "KiB").replace("MB", "MiB").replace("GB", "GiB")] / 1024**2
+    )
 
 
 def sample() -> dict[str, float]:
-    out = subprocess.run(["docker", "stats", "--no-stream", "--format", "{{.Name}}\t{{.MemUsage}}"],
-                         check=True, capture_output=True, text=True, timeout=60).stdout
-    return {n: mib(u.split("/")[0]) for n, u in (line.split("\t") for line in out.strip().splitlines())
-            if n.startswith("keel-")}
+    out = subprocess.run(
+        ["docker", "stats", "--no-stream", "--format", "{{.Name}}\t{{.MemUsage}}"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    ).stdout
+    return {
+        n: mib(u.split("/")[0])
+        for n, u in (line.split("\t") for line in out.strip().splitlines())
+        if n.startswith("keel-")
+    }
 
 
 def main() -> None:
     env = dict(os.environ, POSTGRES_PASSWORD=secrets.token_urlsafe(24))
     for n in NAMES:
         subprocess.run(["docker", "rm", "-f", n], capture_output=True, timeout=60)
-    subprocess.run(["docker", "run", "-d", "--name", NAMES[0], "-e", "POSTGRES_PASSWORD", PG], check=True,
-                   capture_output=True, env=env, timeout=120)
-    subprocess.run(["docker", "run", "-d", "--name", NAMES[1], PY, "python", "-c", "import time; time.sleep(86400)"],
-                   check=True, capture_output=True, timeout=120)
+    subprocess.run(
+        ["docker", "run", "-d", "--name", NAMES[0], "-e", "POSTGRES_PASSWORD", PG],
+        check=True,
+        capture_output=True,
+        env=env,
+        timeout=120,
+    )
+    subprocess.run(
+        ["docker", "run", "-d", "--name", NAMES[1], PY, "python", "-c", "import time; time.sleep(86400)"],
+        check=True,
+        capture_output=True,
+        timeout=120,
+    )
     try:
         time.sleep(10)
         idle = sample()
@@ -60,6 +79,7 @@ def main() -> None:
             while not stop.is_set():
                 samples.append(sample())
                 time.sleep(1)
+
         th = threading.Thread(target=loop, daemon=True)
         th.start()
         t0 = time.time()
@@ -92,8 +112,22 @@ def main() -> None:
         "max_per_container_mib_any_sample": per_peak,
     }
     (HERE / "evidence" / "P18.json").write_text(json.dumps(ev, indent=2) + "\n")
-    print(json.dumps({k: ev[k] for k in ("load_result", "load_seconds", "samples", "docker_mem_total_gib",
-                                         "idle_total_mib", "peak_total_mib")}, indent=2))
+    print(
+        json.dumps(
+            {
+                k: ev[k]
+                for k in (
+                    "load_result",
+                    "load_seconds",
+                    "samples",
+                    "docker_mem_total_gib",
+                    "idle_total_mib",
+                    "peak_total_mib",
+                )
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
