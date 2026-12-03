@@ -1,0 +1,23 @@
+# Keel's own Postgres (specs, runs, operations log; later RAG vectors and checkpoints, brief §13).
+# Start: compose/keel.sh up -d     Published on loopback only, so nothing outside this Mac can reach it.
+# Image pinned by digest: pgvector 0.8.7 on Postgres 17 (Docker Hub index digest, includes arm64; checked 2026-12-02).
+name: keel-db
+services:
+  postgres:
+    image: pgvector/pgvector@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    environment:
+      POSTGRES_USER: keel
+      POSTGRES_DB: keel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in compose/keel/.env}
+    ports:
+      - "127.0.0.1:${KEEL_PG_PORT:-5433}:5432"
+    volumes:
+      - keel-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keel -d keel"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+volumes:
+  keel-pgdata:

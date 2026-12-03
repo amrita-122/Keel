@@ -1,0 +1,21 @@
+[project]
+name = "keel-config"
+version = "0.0.0"
+description = "Keel config engine."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "keel-spec",
+    "keel-erpnext",
+    "alembic==1.20.1",
+    "psycopg[binary]==3.3.9",
+    "pydantic-settings==2.16.3",
+    "sqlalchemy==2.1.9",
+]
+
+[tool.uv.sources]
+keel-spec = { workspace = true }
+keel-erpnext = { workspace = true }
+
+[build-system]
+requires = ["uv_build==0.13.10"]
+build-backend = "uv_build"

@@ -26,6 +26,6 @@ Resolved 2026-11-24 (session 0 review, D-01…D-13):
 - D-09 → [ADR 0004](adr/0004-repair-claim-wording.md); the code check is a stage-6 task.
 - D-10 → [ADR 0005](adr/0005-slice-1-includes-extraction-and-eval.md).
 - D-13 → [ADR 0001](adr/0001-baseline-brief-section-19.md).
-- D-05, D-06, D-08: approved, recorded in the [ADR index](adr/README.md#approved-on-2026-11-24-no-adr-written-yet) until their ADRs are written.
+- D-05 → [ADR 0008](adr/0008-user-permissions-read-only.md) (2026-12-02). D-06, D-08: approved, recorded in the [ADR index](adr/README.md#approved-on-2026-11-24-no-adr-written-yet) until their ADRs are written.
 - D-11: added to [stage1-findings.md](stage1-findings.md#additions-approved-after-session-0).
 - D-12: the errata stay in [architecture-review.md](architecture-review.md). The brief is unchanged.

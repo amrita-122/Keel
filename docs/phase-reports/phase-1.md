@@ -158,7 +158,8 @@ site itself (CLAUDE.md: no scenario tests against live).
 ---
 
 ## Phase 2 proposal (brief stage 2: config engine)
-*Written 2026-11-30. **Not approved.** Phase 2 does not start until Amrita approves it.*
+*Written 2026-11-30. **Approved by Amrita on 2026-12-02:** "approve 1a ill write, 2 YAML, 3 Alembic, 4 pydantic-settings"
+(decisions recorded in [ADR 0009](../adr/0009-phase-2-dependencies-and-spec-format.md) and [tasks.md](../tasks.md)).*
 
 **What and why.** Build the deterministic core of Keel, with no LLM:
 - the typed spec (`keel_spec`);

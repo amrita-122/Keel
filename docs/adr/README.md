@@ -18,13 +18,12 @@ Proposals wait in [../pending-decisions.md](../pending-decisions.md).
 | [0005](0005-slice-1-includes-extraction-and-eval.md) | Slice 1 includes the first extraction call and a small eval | §18 stage 4 |
 | [0006](0006-keel-evidence-built-for-demo.md) | keel_evidence is built for the demo and also records technical failures | amends #68 |
 | [0007](0007-case-001-documents-written-by-claude.md) | The case-001 Harrison document set is written by Claude, labelled as such | amends workflow.md, ADR 0005 item 3 |
+| [0008](0008-user-permissions-read-only.md) | Keel reads and reports User Permission records, never writes them (D-05) | narrows §6 managed scope |
+| [0009](0009-phase-2-dependencies-and-spec-format.md) | Phase 2 dependencies: YAML specs (safe_load), Alembic, pydantic-settings | none |
 
 ## Approved on 2026-11-24, no ADR written yet
-Amrita approved these decisions (D-05, D-06, D-08). Each gets an ADR before the stage it affects starts. Until then,
+Amrita approved these decisions (D-06, D-08; D-05 is now [ADR 0008](0008-user-permissions-read-only.md)). Each gets an ADR before the stage it affects starts. Until then,
 this list is where they are recorded.
-- **D-05 (before stage 2):** User Permission records are per user. Keel reads and reports them (audit, drift)
-  and never writes them. Managed permission scope = doctype-level rights, workflow transitions and protected roles.
-  Confirm v16's fields in stage 1.
 - **D-06 (before stage 3):** a live backup is taken by one dedicated helper on the live host that runs **one fixed
   command** (back up site X to a fixed directory). It runs outside MCP, is invoked by the worker under the audit token, and every call is written to
   the audit log. Locally it uses the Docker socket. That is stated plainly in the setup guide and README. On AWS it is one SSM

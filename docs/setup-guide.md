@@ -29,11 +29,15 @@ accepts this locally only because everything is synthetic and runs on your own m
 and every call is audit-logged. On AWS the same step is one SSM document limited to that command, with no socket. The
 README states this limit too.
 
+## Phase 2 (in place 2026-12-02)
+| Item | State | Notes |
+|---|---|---|
+| PostgreSQL 17 + pgvector 0.8.7 (Docker image, pinned by digest) | running via `compose/keel.sh up -d` | 127.0.0.1:5433 only. `compose/keel.sh` creates `compose/keel/.env` with a random password on first run (never printed) |
+| ruff, pyright, pytest, pre-commit (through uv) | root `pyproject.toml` dev group | `uv run pre-commit install` done; pyright downloads a Node.js runtime on first run |
+
 ## Upcoming
 | Item | Needed by | Cost | Manual? | Notes |
 |---|---|---|---|---|
-| PostgreSQL + pgvector (Docker image) | Phase 2 (operations log) | free | no | Runs in Compose |
-| ruff, pyright, pytest, pre-commit (through uv) | Phase 2 | free | no | Dev dependencies in pyproject |
 | Anthropic API key with a monthly spend limit | Phase 4 (ADR 0005) | paid, usage-based | **yes**: create it in the Anthropic Console, set the spend limit first, store it only in a local `.env` | Never paste it into chat |
 | Node.js LTS | Phase 5 (web/) | free | `brew install node` | |
 | Langfuse Cloud (free tier, synthetic data only) | Phase 5 | free tier; check limits | **yes**: sign up and create keys | #25 |

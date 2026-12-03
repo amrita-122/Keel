@@ -55,7 +55,7 @@ def sample() -> dict[str, float]:
 def main() -> None:
     env = dict(os.environ, POSTGRES_PASSWORD=secrets.token_urlsafe(24))
     for n in NAMES:
-        subprocess.run(["docker", "rm", "-f", n], capture_output=True, timeout=60)
+        subprocess.run(["docker", "rm", "-f", n], check=False, capture_output=True, timeout=60)
     subprocess.run(
         ["docker", "run", "-d", "--name", NAMES[0], "-e", "POSTGRES_PASSWORD", PG],
         check=True,
@@ -83,17 +83,21 @@ def main() -> None:
         th = threading.Thread(target=loop, daemon=True)
         th.start()
         t0 = time.time()
-        tests = subprocess.run(["uv", "run", "pytest", "-q"], cwd=HERE, capture_output=True, text=True, timeout=1200)
+        tests = subprocess.run(
+            ["uv", "run", "pytest", "-q"], check=False, cwd=HERE, capture_output=True, text=True, timeout=1200
+        )
         load_s = round(time.time() - t0, 1)
         stop.set()
         th.join(timeout=90)
     finally:
         for n in NAMES:
-            subprocess.run(["docker", "rm", "-f", n], capture_output=True, timeout=60)
+            subprocess.run(["docker", "rm", "-f", n], check=False, capture_output=True, timeout=60)
     total = [sum(s.values()) for s in samples]
     peak_i = max(range(len(total)), key=total.__getitem__)
     per_peak = {n: round(max(s.get(n, 0.0) for s in samples)) for n in sorted(samples[peak_i])}
-    info = subprocess.run(["docker", "info", "--format", "{{.MemTotal}}"], capture_output=True, text=True, timeout=30)
+    info = subprocess.run(
+        ["docker", "info", "--format", "{{.MemTotal}}"], check=False, capture_output=True, text=True, timeout=30
+    )
     ev = {
         "evidence_id": f"P18@{dt.datetime.now(dt.UTC).strftime('%Y%m%dT%H%M%SZ')}",
         "checklist_row": 18,
