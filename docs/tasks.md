@@ -18,7 +18,7 @@ Phase 2 never writes to live. The engine targets scratch sites only.
 | id | Task | Status |
 |---|---|---|
 | 2.1 | Groundwork: uv workspace (`keel_spec`, `keel_erpnext`, `keel_config`), pins checked on PyPI, ruff / pyright (strict) / pre-commit, Keel Postgres in `compose/keel/`, ADR 0008 (D-05) and ADR 0009 (dependencies) | done 2026-12-02: `uv run pytest` 3 passed; ruff check and format clean; pyright 0 errors; pre-commit hooks pass. Postgres 17.12 + pgvector 0.8.7 healthy on 127.0.0.1:5433; wrong password refused from the Mac |
-| 2.2 | `keel_spec`: requirements layer, implementation layer, provenance, versions, canonical JSON, requirements hash and plan hash; YAML `safe_load` only | todo |
+| 2.2 | `keel_spec`: requirements layer, implementation layer, provenance, versions, canonical JSON, requirements hash and plan hash; YAML `safe_load` only | done 2026-12-02: `uv run pytest` 56 passed (52 spec + 4 CLI); ruff, format, pyright clean. Format reference [spec-format.md](spec-format.md); `python -m keel_spec check <file>`. Bug found by a test and fixed: `18000` vs `18000.00` hashed differently, money now stored with exactly 2 decimals |
 | 2.3 | `keel_erpnext`: httpx client, typed errors, read-only retries, `modified` on every write plus read-back, scratch-only guard, refuses `User Permission` writes (ADR 0008) | todo |
 | 2.4 | `keel_config` plan and read-only diff: Keel id map, dependency order, stage-1 validation rules | todo |
 | 2.5 | Apply, operations log (Alembic), idempotency, crash-resume, undo / undo_conflict, requirements-hash check | todo |
@@ -29,7 +29,7 @@ Phase 2 never writes to live. The engine targets scratch sites only.
 ## Manual tasks for Amrita
 | id | Task | Who | Status |
 |---|---|---|---|
-| M5a | Write the case-001 requirements spec in YAML once 2.2 fixes the schema. It is the input to 2.7 and doubles as M5 gold requirements | **[MANUAL – never generated]** | todo (after 2.2) |
+| M5a | Write the case-001 requirements spec in YAML once 2.2 fixes the schema. It is the input to 2.7 and doubles as M5 gold requirements | **[MANUAL – never generated]** | **ready to start** (2.2 done; format in [spec-format.md](spec-format.md)) |
 | R1 | Review the case-001 documents (`bench/cases/001/`, written by Claude, ADR 0007) | **[MANUAL – Amrita]** | todo |
 | M2a | Create fiscal year 2027 before any scenario or probe needs dates after 2026-12-31 | **[MANUAL – Amrita]** in the UI, logged in the config log | todo, due 2026-12-31 |
 | M4 | Acceptance examples for case 001 (brief §6) | **[MANUAL – never generated]** | todo (before Phase 4) |

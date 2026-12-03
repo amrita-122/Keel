@@ -1,0 +1,125 @@
+# SYNTHETIC EXAMPLE written by Claude to show the spec format (schema_version 1). It is a made-up village, not
+# case 001, and is used by keel_spec's tests. Field reference: docs/spec-format.md.
+schema_version: 1
+spec_version: 1
+client: example-village
+
+requirements:
+  organization:
+    name: Village of Example
+    abbreviation: VOE
+    country: Canada
+    currency: CAD
+
+  fiscal_years:
+    - id: fy-2026
+      start: 2026-01-01
+      end: 2026-12-31
+
+  accounts:
+    - id: acct-expenses
+      number: "5000"
+      name: Operating Expenses
+      root_type: expense
+      is_group: true
+    - id: acct-books
+      number: "5310"
+      name: Library books and media
+      root_type: expense
+      parent: acct-expenses
+    - id: acct-road-salt
+      number: "5420"
+      name: Road salt and sand
+      root_type: expense
+      parent: acct-expenses
+
+  departments:
+    - id: dept-library
+      code: "31"
+      name: Library
+    - id: dept-roads
+      code: "42"
+      name: Roads
+
+  funds:
+    - id: fund-general
+      code: "01"
+      name: General Fund
+
+  budgets:
+    - id: budget-library-books-2026
+      fiscal_year: fy-2026
+      department: dept-library
+      account: acct-books
+      fund: fund-general
+      amount: 18000.00
+      annual_overrun: stop
+      monthly_overrun: ignore
+      checked_at: [material_request, purchase_order, actual_expense]
+    - id: budget-roads-salt-2026
+      fiscal_year: fy-2026
+      department: dept-roads
+      account: acct-road-salt
+      fund: fund-general
+      amount: 64000.00
+      annual_overrun: warn
+      checked_at: [purchase_order, actual_expense]
+
+  roles:
+    - id: role-requester
+      name: Village Requester
+      may:
+        purchase_order: [read, create, write]
+        material_request: [read, create, write]
+    - id: role-supervisor
+      name: Village Supervisor
+      may:
+        purchase_order: [read]
+    - id: role-clerk-treasurer
+      name: Village Clerk-Treasurer
+      may:
+        purchase_order: [read, submit, cancel]
+        budget: [read]
+      protected: true
+
+  approval_rules:
+    - id: approve-po
+      document: purchase_order
+      amount_includes_tax: true
+      self_approval_allowed: false
+      higher_tier_may_approve: true
+      tiers:
+        - up_to: 1000.00
+          approver_roles: [role-supervisor]
+          approver_scope: own_department
+        - up_to: null
+          approver_roles: [role-clerk-treasurer]
+
+provenance:
+  fy-2026: {status: confirmed, sources: [{kind: document_text, document: example-bylaw.md, location: "s. 1"}]}
+  acct-expenses: {status: assumed, sources: [{kind: workbook_cell, document: example-budget.xlsx, location: "Budget!A4"}]}
+  acct-books: {status: confirmed, sources: [{kind: workbook_cell, document: example-budget.xlsx, location: "Budget!B6"}]}
+  acct-road-salt: {status: confirmed, sources: [{kind: workbook_cell, document: example-budget.xlsx, location: "Budget!B9"}]}
+  dept-library: {status: confirmed, sources: [{kind: workbook_cell, document: example-budget.xlsx, location: "Budget!A5"}]}
+  dept-roads: {status: confirmed, sources: [{kind: workbook_cell, document: example-budget.xlsx, location: "Budget!A8"}]}
+  fund-general: {status: confirmed, sources: [{kind: workbook_cell, document: example-budget.xlsx, location: "Budget!A1"}]}
+  budget-library-books-2026:
+    status: confirmed
+    sources:
+      - {kind: workbook_cell, document: example-budget.xlsx, location: "Budget!D6"}
+      - {kind: document_text, document: example-bylaw.md, location: "s. 4", quote: "No order may exceed the budget."}
+  budget-roads-salt-2026:
+    status: assumed
+    sources: [{kind: workbook_cell, document: example-budget.xlsx, location: "Budget!D9"}]
+  role-requester: {status: confirmed, sources: [{kind: document_text, document: example-bylaw.md, location: "s. 2"}]}
+  role-supervisor: {status: confirmed, sources: [{kind: document_text, document: example-bylaw.md, location: "s. 5"}]}
+  role-clerk-treasurer: {status: confirmed, sources: [{kind: document_text, document: example-bylaw.md, location: "s. 5"}]}
+  approve-po:
+    status: confirmed
+    sources:
+      - {kind: document_text, document: example-bylaw.md, location: "s. 5", quote: "Supervisors approve up to $1,000."}
+
+open_questions:
+  - id: q-salt-overrun
+    question: The bylaw says no order may exceed the budget, but the roads salt budget is marked "warn". Which applies?
+    about: [budget-roads-salt-2026]

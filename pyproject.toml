@@ -39,6 +39,9 @@ extend-exclude = ["venv", "compose/frappe_docker"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["keel_spec", "keel_erpnext", "keel_config"]
+
 [tool.pyright]
 include = ["packages", "tests"]
 pythonVersion = "3.13"
