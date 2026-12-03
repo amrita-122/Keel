@@ -8,15 +8,13 @@ per-task results: [tasks.md](tasks.md) · stage-1 answers: [stage1-findings.md](
 
 ## Built and verified
 - Phase 1 complete ([phase-1.md](phase-reports/phase-1.md)). Live bench `harrison.localhost:8080`, scratch bench 127.0.0.1:8081 (no egress).
-- Step 2.1: root uv workspace with `keel_spec`, `keel_erpnext`, `keel_config` (empty packages). `uv run pytest` → 3 passed;
-  `uv run ruff check .` and `ruff format --check .` clean; `uv run pyright` (strict) → 0 errors; pre-commit installed, all hooks pass.
+- Step 2.1: uv workspace (`keel_spec`, `keel_erpnext`, `keel_config`), ruff, pyright (strict) and pre-commit; all clean.
 - Keel Postgres: `compose/keel.sh up -d` → Postgres 17.12 + pgvector 0.8.7, 127.0.0.1:5433, password in `compose/keel/.env` (random, mode 600). Wrong password refused.
 - Step 2.2 `keel_spec`: models, strict YAML loader (duplicate keys and Python tags rejected), requirements and plan hashes,
   `uv run python -m keel_spec check <file>`. `uv run pytest` → 56 passed; ruff, format, pyright (strict) clean. Format: [spec-format.md](spec-format.md).
 - Step 2.3 `keel_erpnext`: scratch-only target, typed errors, compare-and-set + read-back, bounded read retries, method allowlists,
   User/User Permission writes and posted-document deletes refused. `uv run pytest` → 105 passed. Integration (`-m integration`): written, **not run**.
-- ADR 0008 (D-05: User Permissions read and reported, never written; `user` is a required field in Frappe 16.55.1).
-  ADR 0009 (YAML via `safe_load`, Alembic, pydantic-settings; pins).
+- ADR 0008 (D-05: User Permissions read and reported, never written). ADR 0009 (YAML `safe_load`, Alembic, pydantic-settings).
 
 ## Waiting on Amrita
 - **Decide how integration tests get the scratch password** (see session notes / chat).
