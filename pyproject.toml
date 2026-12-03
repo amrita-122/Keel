@@ -28,7 +28,8 @@ keel-config = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not integration'"
+# Integration tests (scratch ERPNext, Keel Postgres) are opt-in: uv run pytest -m integration
 markers = ["integration: needs the local Keel Postgres or the scratch ERPNext bench"]
 
 [tool.ruff]
