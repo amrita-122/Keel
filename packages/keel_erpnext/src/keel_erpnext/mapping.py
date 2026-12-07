@@ -19,6 +19,7 @@ Fund doctype has only `fund_name`). The company is set up with the "Standard wit
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
@@ -28,9 +29,14 @@ from pydantic import JsonValue
 from keel_spec.models import (
     ORGANIZATION_ID,
     Account,
+    Action,
+    ApprovalRule,
+    ApproverScope,
     Budget,
     CheckedAt,
+    PurchasingDocument,
     Requirements,
+    Role,
     RootType,
 )
 from keel_spec.models import ImplementationObject as Obj
@@ -74,6 +80,7 @@ FUND_DOCTYPE_FIELDS: dict[str, JsonValue] = {
     "autoname": "field:fund_name",
     "naming_rule": "By fieldname",
     "title_field": "fund_name",
+    "track_changes": 1,
     "fields": [
         {"fieldname": "fund_name", "label": "Fund Name", "fieldtype": "Data", "reqd": 1, "unique": 1},
     ],
@@ -81,23 +88,56 @@ FUND_DOCTYPE_FIELDS: dict[str, JsonValue] = {
 """The Fund doctype as built on live Harrison (config log, m2_finish.py). Creating it is DDL, which a database
 rollback does not undo (stage-1 gotcha): step 2.5 applies it as a logged, non-transactional step."""
 
-UnsupportedKind = Literal["erpnext_cannot", "not_mapped_yet"]
+DOCTYPES: dict[PurchasingDocument, str] = {
+    PurchasingDocument.MATERIAL_REQUEST: "Material Request",
+    PurchasingDocument.PURCHASE_ORDER: "Purchase Order",
+    PurchasingDocument.PURCHASE_RECEIPT: "Purchase Receipt",
+    PurchasingDocument.PURCHASE_INVOICE: "Purchase Invoice",
+    PurchasingDocument.BUDGET: "Budget",
+}
+_DOC_ABBR = {
+    PurchasingDocument.MATERIAL_REQUEST: "mr",
+    PurchasingDocument.PURCHASE_ORDER: "po",
+    PurchasingDocument.PURCHASE_RECEIPT: "pr",
+    PurchasingDocument.PURCHASE_INVOICE: "pi",
+    PurchasingDocument.BUDGET: "budget",
+}
+PERM_FLAGS = ("read", "write", "create", "submit", "cancel")
+"""The managed permission flags (brief §6); Custom DocPerm field names equal the spec's action names."""
+
+TRACKED_BY_PROPERTY_SETTER = ("Fiscal Year", "Cost Center")
+"""Managed doctypes whose `track_changes` is 0 by default in ERPNext 16.53.0 (read 2026-12-07). Account, Company,
+Role, Workflow and Budget already have it on. Fund gets it in its own DocType definition."""
+
+# Workflow (stage-1 rows 6, 9, 13; live Harrison's "PO order" uses the same states and actions).
+DRAFT, PENDING, APPROVED, REJECTED = "Draft", "Pending", "Approved", "Rejected"
+SUBMIT, APPROVE, REJECT = "Submit for Approval", "Approve", "Reject"
+WORKFLOW_NAME = "Purchase Order Approval"
+
+UnsupportedKind = Literal["erpnext_cannot", "not_mapped_yet", "spec_gap", "plan_rule", "reported"]
 
 
 @dataclass(frozen=True)
 class Unsupported:
-    """A requirement Keel cannot realise as written. Becomes an open question; the plan is blocked until then."""
+    """A requirement Keel cannot realise as written. Becomes an open question; the plan is blocked until then.
+    Kind `reported` is the exception: a known limit that is shown with the plan but does not block it."""
 
     requirement_id: str
     kind: UnsupportedKind
     reason: str
     evidence: str
 
+    @property
+    def blocking(self) -> bool:
+        return self.kind != "reported"
+
 
 @dataclass(frozen=True)
 class Mapping:
     objects: tuple[Obj, ...]
     unsupported: tuple[Unsupported, ...]
+    protected_roles: frozenset[str] = frozenset()
+    """ERPNext names of protected roles, for plan rule R4."""
 
 
 def account_name(number: str, name: str, abbr: str) -> str:
@@ -261,13 +301,216 @@ def map_requirements(req: Requirements) -> Mapping:
             )
         )
 
-    for r in sorted(req.roles, key=lambda r: r.id):
-        unsupported.append(Unsupported(r.id, "not_mapped_yet", "roles are mapped in step 2.4b", "docs/tasks.md"))
+    roles = sorted(req.roles, key=lambda r: r.id)
+    # Roles come before budgets in the order (brief §6); nothing in a budget refers to a role, so they are inserted
+    # here, ahead of the first budget.
+    first_budget = next((i for i, o in enumerate(objects) if o.doctype == "Budget"), len(objects))
+    objects[first_budget:first_budget] = [_role(r) for r in roles]
+
     for rule in sorted(req.approval_rules, key=lambda r: r.id):
+        if rule.document is not PurchasingDocument.PURCHASE_ORDER:
+            unsupported.append(
+                Unsupported(
+                    rule.id,
+                    "not_mapped_yet",
+                    f"only purchase-order approval rules are mapped in Phase 2 ({rule.document.value} is not)",
+                    "docs/tasks.md 2.4b",
+                )
+            )
+            continue
+        objs, notes = _workflow(rule, {r.id: r for r in roles})
+        objects += objs
+        unsupported += notes
+
+    for r in roles:
+        objects += _permissions(r)
+    if req.approval_rules or req.roles:
         unsupported.append(
-            Unsupported(rule.id, "not_mapped_yet", "approval rules are mapped in step 2.4b", "docs/tasks.md")
+            Unsupported(
+                ORGANIZATION_ID,
+                "reported",
+                "Keel manages permissions on the five purchasing doctypes only. Users also need read access to "
+                "supporting records (Item, Supplier, Company...), normally through a standard role such as Purchase "
+                "User; their administrator assigns it, Keel does not",
+                "stage1-findings gotcha 'Approver roles need document access too'; brief §6 managed scope",
+            )
         )
-    return Mapping(objects=tuple(objects), unsupported=tuple(unsupported))
+
+    tracked = {"Fiscal Year": [f.id for f in req.fiscal_years], "Cost Center": [d.id for d in req.departments]}
+    for doctype in TRACKED_BY_PROPERTY_SETTER:
+        if tracked[doctype]:
+            objects.append(
+                Obj(
+                    keel_id="erp-track-" + doctype.lower().replace(" ", "-"),
+                    doctype="Property Setter",
+                    natural_key={"doc_type": doctype, "property": "track_changes", "doctype_or_field": "DocType"},
+                    fields={"value": "1", "property_type": "Check"},
+                    realises=frozenset(tracked[doctype]),
+                )
+            )
+    protected = frozenset(r.name for r in roles if r.protected)
+    return Mapping(objects=tuple(objects), unsupported=tuple(unsupported), protected_roles=protected)
+
+
+def _short_id(prefix: str, rest: str) -> str:
+    """A Keel id within the 64-character limit; long ones end in a stable hash."""
+    out = f"{prefix}-{rest}"
+    if len(out) <= 64:
+        return out
+    return out[:55] + "-" + hashlib.sha256(out.encode()).hexdigest()[:8]
+
+
+def _role(r: Role) -> Obj:
+    return Obj(
+        keel_id=_short_id("erp-role", r.id),
+        doctype="Role",
+        natural_key={"role_name": r.name},
+        fields={"desk_access": 1, "disabled": 0},
+        realises=frozenset({r.id}),
+    )
+
+
+def _permissions(r: Role) -> list[Obj]:
+    """One doctype-level (permlevel 0, not if-owner) row per managed doctype. A role the spec gives no access to a
+    doctype is checked only if a row exists (`if_absent: ignore`): there is nothing to create to say "no access"."""
+    out: list[Obj] = []
+    for doc in sorted(PurchasingDocument, key=lambda d: d.value):
+        allowed = r.may.get(doc, frozenset[Action]())
+        out.append(
+            Obj(
+                keel_id=_short_id(f"erp-perm-{_DOC_ABBR[doc]}", r.id),
+                doctype="Custom DocPerm",
+                natural_key={"parent": DOCTYPES[doc], "role": r.name, "permlevel": 0, "if_owner": 0},
+                fields={flag: int(Action(flag) in allowed) for flag in PERM_FLAGS},
+                if_absent="create" if allowed else "ignore",
+                realises=frozenset({r.id}),
+            )
+        )
+    return out
+
+
+def _amount(value: object) -> str:
+    return str(value)
+
+
+def _transition(
+    state: str, action: str, next_state: str, allowed: str, self_ok: int, condition: str | None
+) -> dict[str, JsonValue]:
+    return {
+        "state": state,
+        "action": action,
+        "next_state": next_state,
+        "allowed": allowed,
+        "allow_self_approval": self_ok,
+        "condition": condition,
+    }
+
+
+def _workflow(rule: ApprovalRule, roles: dict[str, Role]) -> tuple[list[Obj], list[Unsupported]]:
+    """Purchase-order approval rule → Workflow State and Action records and one Workflow.
+
+    - Amount: `grand_total` (with tax) or `net_total` (without), both Currency fields of Purchase Order. Conditions on
+      `grand_total` route correctly (stage-1 row 9, P09); `net_total` routing is not yet proven by a scenario.
+    - Tier i covers amounts up to and including its `up_to`. With `higher_tier_may_approve` a role may approve any
+      amount up to its tier's limit; without it, only amounts above the previous tier's limit.
+    - One transition per approver role (no native multi-approver transitions, row 9). Reject uses the same condition
+      as Approve, so only a role that may approve an amount may reject it (Claude's choice; live allows any approver).
+    - Self-approval: the spec flag on Approve and Reject; always allowed on Submit (row 6 and gotcha).
+    - Requesters: every role that may create purchase orders, roles that are not approvers first. Draft is editable
+      by the first requester, Pending and Rejected by the first lowest-tier approver, Approved by the first top-tier
+      approver (Claude's choice;
+      `allow_edit` takes one role, and the Approved editor can raise totals through Update Items, row 6).
+    """
+    notes: list[Unsupported] = []
+    name = {rid: roles[rid].name for rid in roles}
+    po = PurchasingDocument.PURCHASE_ORDER
+    approvers = {rid for tier in rule.tiers for rid in tier.approver_roles}
+    can_create = [r for r in roles.values() if Action.CREATE in r.may.get(po, frozenset[Action]())]
+    # Roles that only request come first, so Draft is editable by a requester, not by an approver who can also create.
+    requesters = [r.name for r in sorted(can_create, key=lambda r: (r.id in approvers, r.name))]
+    if not requesters:
+        notes.append(
+            Unsupported(
+                rule.id,
+                "spec_gap",
+                "no role in the spec may create purchase orders, so nobody could submit one for approval",
+                "spec roles",
+            )
+        )
+        return [], notes
+    field = "grand_total" if rule.amount_includes_tax else "net_total"
+    self_ok = int(rule.self_approval_allowed)
+    transitions: list[JsonValue] = [_transition(DRAFT, SUBMIT, PENDING, r, 1, None) for r in requesters]
+    decisions: list[tuple[str, str | None]] = []
+    previous: str | None = None
+    for tier in rule.tiers:
+        upper = None if tier.up_to is None else f"doc.{field} <= {_amount(tier.up_to)}"
+        lower = None if previous is None or rule.higher_tier_may_approve else f"doc.{field} > {previous}"
+        condition = " and ".join(c for c in (lower, upper) if c) or None
+        for rid in sorted(tier.approver_roles, key=lambda i: name[i]):
+            decisions.append((name[rid], condition))
+            if tier.approver_scope is ApproverScope.OWN_DEPARTMENT:
+                notes.append(
+                    Unsupported(
+                        rule.id,
+                        "reported",
+                        f"{name[rid]} approves for its own department only: that needs per-person User Permissions, "
+                        "which Keel never writes, so the workflow lets it approve for every department",
+                        "ADR 0008",
+                    )
+                )
+            missing = sorted({"read", "write", "submit"} - {a.value for a in roles[rid].may.get(po, frozenset())})
+            if missing:
+                notes.append(
+                    Unsupported(
+                        rule.id,
+                        "reported",
+                        f"approver role {name[rid]} lacks {', '.join(missing)} on Purchase Order; its users need "
+                        "another role that has them, or approving fails with PermissionError",
+                        "stage1-findings gotcha 'Approver roles need document access too'",
+                    )
+                )
+        previous = None if tier.up_to is None else _amount(tier.up_to)
+    for action, next_state in ((APPROVE, APPROVED), (REJECT, REJECTED)):
+        transitions += [_transition(PENDING, action, next_state, r, self_ok, cond) for r, cond in decisions]
+    first_tier = sorted(name[i] for i in rule.tiers[0].approver_roles)[0]
+    top_tier = sorted(name[i] for i in rule.tiers[-1].approver_roles)[0]
+    states: list[JsonValue] = [
+        {"state": DRAFT, "doc_status": "0", "allow_edit": requesters[0]},
+        {"state": PENDING, "doc_status": "0", "allow_edit": first_tier},
+        {"state": APPROVED, "doc_status": "1", "allow_edit": top_tier},
+        {"state": REJECTED, "doc_status": "0", "allow_edit": first_tier},
+    ]
+    realises = frozenset({rule.id, *rule.tiers[0].approver_roles})
+    objs = [
+        Obj(
+            keel_id=_short_id("erp-wf-state", s.lower()),
+            doctype="Workflow State",
+            natural_key={"workflow_state_name": s},
+            realises=frozenset({rule.id}),
+        )
+        for s in (DRAFT, PENDING, APPROVED, REJECTED)
+    ]
+    objs += [
+        Obj(
+            keel_id=_short_id("erp-wf-action", a.lower().replace(" ", "-")),
+            doctype="Workflow Action Master",
+            natural_key={"workflow_action_name": a},
+            realises=frozenset({rule.id}),
+        )
+        for a in (SUBMIT, APPROVE, REJECT)
+    ]
+    objs.append(
+        Obj(
+            keel_id=_short_id("erp-workflow", rule.id),
+            doctype="Workflow",
+            natural_key={"document_type": DOCTYPES[po], "is_active": 1},
+            fields={"states": states, "transitions": transitions},
+            create_only={"workflow_name": WORKFLOW_NAME, "workflow_state_field": "workflow_state"},
+            realises=realises,
+        )
+    )
+    return objs, notes
 
 
 def _parents_first(accounts: Iterable[Account]) -> list[Account]:

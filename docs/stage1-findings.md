@@ -75,6 +75,9 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
 `keel_evidence`) · ADR.
 
 ## Gotchas (feed into the knowledge corpus, brief §10)
+- **One Custom DocPerm row replaces all standard permissions of its doctype.** Frappe uses the custom rows instead of
+  the standard DocPerm rows as soon as one exists (Frappe 16.55.1 `model/meta.py:637-650`, read 2026-12-07). A raw
+  insert of one row removes every other role's access; the permission manager's `add` copies the standard rows first.
 - **A fund on a cost-centre Budget is a second, separate limit.** It does not narrow the cost-centre budget to that fund;
   it adds a fund-wide limit of the same amount (P23, 2026-12-06).
 - **Setup wizard, country Canada (ERPNext 16.53.0):** the chart-of-accounts list puts "Canada - Plan comptable pour les

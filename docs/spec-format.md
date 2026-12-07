@@ -55,6 +55,17 @@ they need an answer (usually a spec change) before any apply:
 - Department `code` and fund `code` are kept in the spec only; they are not written to ERPNext (a cost-centre number
   would change the record's name).
 - `organization` is a reserved requirement id. A provenance entry for it is optional.
+- **A role's `may` is complete.** For each of the five purchasing documents, a role gets exactly the listed actions;
+  a document that is not listed means no access, and the diff plans to remove existing access (standard ERPNext
+  roles included). List every purchasing document each role needs.
+- **Approval rules: purchase orders only** in Phase 2; rules for other documents are blocked as `not_mapped_yet`.
+  Requesters are the roles that may `create` purchase orders. A tier approves amounts up to and including `up_to`;
+  `amount_includes_tax: true` compares `grand_total`, `false` compares `net_total` (not yet proven by a scenario).
+  Reject has the same amount limits as Approve. Self-approval is always allowed on "Submit for Approval".
+- **Reported, not blocking:** `approver_scope: own_department` (needs User Permissions, ADR 0008), an approver
+  role without read, write and submit on Purchase Order, and that users also need a role for supporting records
+  (Item, Supplier...).
+- **Protected roles** are never given a permission they do not already have; a plan that would is blocked.
 
 ## provenance
 Every requirement id needs an entry, and every entry needs a requirement id:

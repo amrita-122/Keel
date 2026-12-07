@@ -314,6 +314,10 @@ class ImplementationObject(_Model):
     doctype: NonEmpty
     natural_key: dict[str, JsonValue] = Field(min_length=1)
     fields: dict[str, JsonValue] = Field(default_factory=dict[str, JsonValue])
+    create_only: dict[str, JsonValue] = Field(default_factory=dict[str, JsonValue])
+    """Sent only when the object is created (e.g. a name-giving field); never compared or updated afterwards."""
+    if_absent: Literal["create", "ignore"] = "create"
+    """`ignore`: when no record matches, there is nothing to change (used for "this role has no access" rows)."""
     realises: frozenset[KeelId] = Field(min_length=1)
     """Requirement ids this object implements."""
 

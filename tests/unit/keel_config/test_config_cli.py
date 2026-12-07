@@ -70,4 +70,4 @@ def test_blocked_plan_render() -> None:
     )
     assert plan.blocked
     text = render(plan)
-    assert "BLOCKED: 1 requirement(s)" in text and "budget-x [erpnext_cannot]: why (evidence: P23)" in text
+    assert "BLOCKED: 1 item(s)" in text and "budget-x [erpnext_cannot]: why (evidence: P23)" in text

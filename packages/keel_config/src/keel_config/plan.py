@@ -19,14 +19,16 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from pydantic import JsonValue
 
-from keel_erpnext import ErpClient, mismatched_fields
+from keel_erpnext import mismatched_fields
 from keel_erpnext.mapping import Unsupported
+from keel_erpnext.reader import ErpReader
+from keel_erpnext.rules import check_plan
 from keel_spec import plan_hash
 from keel_spec.models import ImplementationObject, Spec
 
@@ -65,20 +67,10 @@ class SiteReader(Protocol):
 
     def get(self, doctype: str, name: str) -> Mapping[str, Any]: ...
 
+    def count(self, doctype: str, filters: Mapping[str, JsonValue]) -> int: ...
 
-class ErpReader:
-    """SiteReader over the scratch-only ErpClient. Uses reads only."""
 
-    def __init__(self, client: ErpClient) -> None:
-        self._client = client
-
-    def find(self, doctype: str, natural_key: Mapping[str, JsonValue]) -> list[str]:
-        filters = [[key, "=", value] for key, value in sorted(natural_key.items())]
-        rows = self._client.get_list(doctype, fields=("name",), filters=filters)
-        return [str(r["name"]) for r in rows]
-
-    def get(self, doctype: str, name: str) -> Mapping[str, Any]:
-        return self._client.get_doc(doctype, name)
+__all__ = ["ErpReader"]  # the ERPNext implementation of SiteReader lives in keel_erpnext.reader
 
 
 @dataclass(frozen=True)
@@ -96,6 +88,8 @@ class PlanItem:
     """Stored values of the fields in `desired`, as read (the expected before-values for compare-and-set)."""
     expected_modified: str | None = None
     realises: frozenset[str] = frozenset()
+    via: str | None = None
+    """Whitelisted method apply must use instead of a plain update (e.g. revise_budget for a submitted Budget)."""
 
     def desired_change(self) -> dict[str, JsonValue]:
         """Site-independent form for the plan hash: no ERPNext name, no `modified`, no before-values."""
@@ -118,7 +112,7 @@ class Plan:
 
     @property
     def blocked(self) -> bool:
-        return bool(self.unsupported)
+        return any(u.blocking for u in self.unsupported)
 
     @property
     def plan_hash(self) -> str:
@@ -156,13 +150,22 @@ def compute_plan(
     site: str,
     requirements_hash: str,
     unsupported: Sequence[Unsupported] = (),
+    protected_roles: frozenset[str] = frozenset(),
 ) -> Plan:
-    """Read-only diff of `objects` (in dependency order) against the site behind `reader`."""
+    """Read-only diff of `objects` (in dependency order) against the site behind `reader`, then the stage-1 plan
+    rules (keel_erpnext.rules): rule refusals are added to `unsupported` and block the plan."""
     dupes = sorted(k for k, n in Counter(o.keel_id for o in objects).items() if n > 1)
     if dupes:
         raise InvalidObjects("duplicate keel_id in implementation objects: " + ", ".join(dupes))
     items = tuple(_diff_one(step, obj, reader) for step, obj in enumerate(objects, 1))
-    return Plan(site=site, requirements_hash=requirements_hash, items=items, unsupported=tuple(unsupported))
+    result = check_plan(items, reader, protected_roles=protected_roles)
+    items = tuple(replace(i, via=result.via[i.keel_id]) if i.keel_id in result.via else i for i in items)
+    return Plan(
+        site=site,
+        requirements_hash=requirements_hash,
+        items=items,
+        unsupported=(*unsupported, *result.refusals),
+    )
 
 
 def _diff_one(step: int, obj: ImplementationObject, reader: SiteReader) -> PlanItem:
@@ -175,7 +178,9 @@ def _diff_one(step: int, obj: ImplementationObject, reader: SiteReader) -> PlanI
     }
     names = reader.find(obj.doctype, obj.natural_key)
     if not names:
-        return PlanItem(action=Action.CREATE, desired={**obj.natural_key, **obj.fields}, **common)
+        if obj.if_absent == "ignore":
+            return PlanItem(action=Action.NONE, desired={}, **common)
+        return PlanItem(action=Action.CREATE, desired={**obj.natural_key, **obj.create_only, **obj.fields}, **common)
     if len(names) > 1:
         raise AmbiguousMatch(obj.keel_id, obj.doctype, names)
     name = names[0]
@@ -201,17 +206,39 @@ def render(plan: Plan) -> str:
         "counts: " + ", ".join(f"{k} {v}" for k, v in plan.counts().items()),
         "",
     ]
-    if plan.blocked:
-        lines.append(f"BLOCKED: {len(plan.unsupported)} requirement(s) need an open question answered before apply")
-        for u in plan.unsupported:
-            lines.append(f"  - {u.requirement_id} [{u.kind}]: {u.reason} (evidence: {u.evidence})")
+    blocking = [u for u in plan.unsupported if u.blocking]
+    notes = [u for u in plan.unsupported if not u.blocking]
+    if blocking:
+        lines.append(f"BLOCKED: {len(blocking)} item(s) need an answer before apply")
+        lines += [f"  - {u.requirement_id} [{u.kind}]: {u.reason} (evidence: {u.evidence})" for u in blocking]
+        lines.append("")
+    if notes:
+        lines.append(f"REPORTED (not enforced, does not block): {len(notes)}")
+        lines += [f"  - {u.requirement_id}: {u.reason} (evidence: {u.evidence})" for u in notes]
         lines.append("")
     for i in plan.items:
-        target = i.name or "(new)"
-        lines.append(f"{i.step:>3} {i.action.value:<6} {i.doctype} {target}  [{i.keel_id}]")
+        target = i.name or ("(new)" if i.action is Action.CREATE else "(absent, nothing to change)")
+        how = f"  via {i.via}" if i.via else ""
+        lines.append(f"{i.step:>3} {i.action.value:<6} {i.doctype} {target}  [{i.keel_id}]{how}")
         for key, value in i.desired.items():
             if i.action is Action.UPDATE:
-                lines.append(f"      {key}: {i.before.get(key)!r} -> {value!r}")
+                lines.append(f"      {key}: {_brief(i.before.get(key), value)!r} -> {value!r}")
             elif i.action is Action.CREATE:
                 lines.append(f"      {key}: {value!r}")
     return "\n".join(lines)
+
+
+def _brief(before: object, desired: JsonValue) -> object:
+    """For child tables, show only the columns Keel manages (the keys of the desired rows), not ERPNext's row
+    metadata (name, owner, creation...)."""
+    if not isinstance(desired, list) or not isinstance(before, list):
+        return before
+    stored = cast(list[Any], before)
+    keys: set[str] = set()
+    for row in desired:
+        if isinstance(row, dict):
+            keys |= set(row)
+    out: list[Any] = []
+    for r in stored:
+        out.append({k: cast(dict[str, Any], r).get(k) for k in sorted(keys)} if isinstance(r, dict) else r)
+    return out

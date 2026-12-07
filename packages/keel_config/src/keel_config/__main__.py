@@ -40,6 +40,7 @@ def main(argv: list[str]) -> int:
                 site=args.site,
                 requirements_hash=requirements_hash(spec),
                 unsupported=mapping.unsupported,
+                protected_roles=mapping.protected_roles,
             )
     except (SpecLoadError, OSError) as e:
         print(f"spec: {e}", file=sys.stderr)

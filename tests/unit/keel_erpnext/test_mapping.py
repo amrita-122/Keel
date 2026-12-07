@@ -13,8 +13,10 @@ from keel_erpnext.mapping import map_requirements
 from keel_spec import ORGANIZATION_ID, load_spec
 from keel_spec.models import (
     Account,
+    Action,
     ApprovalRule,
     ApprovalTier,
+    ApproverScope,
     Budget,
     CheckedAt,
     Department,
@@ -79,6 +81,8 @@ def test_dependency_order_and_names() -> None:
         ("erp-fund-dimension", "Accounting Dimension"),
         ("fund-general", "Fund"),
         ("budget-roads", "Budget"),
+        ("erp-track-fiscal-year", "Property Setter"),
+        ("erp-track-cost-center", "Property Setter"),
     ]
     o = {x.keel_id: x for x in m.objects}
     assert o["erp-company"].realises == {ORGANIZATION_ID}
@@ -156,24 +160,6 @@ def test_account_on_a_chart_root_number_is_refused_with_its_children_and_budgets
     assert not {"acct-ops", "acct-salt", "budget-roads"} & {o.keel_id for o in m.objects}
 
 
-def test_roles_and_approval_rules_are_reported_until_2_4b() -> None:
-    r = reqs(
-        roles=(Role(id="role-head", name="Head"),),
-        approval_rules=(
-            ApprovalRule(
-                id="rule-po",
-                document=PurchasingDocument.PURCHASE_ORDER,
-                amount_includes_tax=True,
-                tiers=(ApprovalTier(up_to=None, approver_roles=frozenset({"role-head"})),),
-                self_approval_allowed=False,
-                higher_tier_may_approve=True,
-            ),
-        ),
-    )
-    kinds = {(u.requirement_id, u.kind) for u in map_requirements(r).unsupported}
-    assert kinds == {("role-head", "not_mapped_yet"), ("rule-po", "not_mapped_yet")}
-
-
 def test_no_funds_means_no_fund_doctype_objects() -> None:
     r = reqs(budget()).model_copy(update={"funds": ()})
     assert not {"erp-fund-doctype", "erp-fund-dimension"} & set(by_id(r))
@@ -186,3 +172,138 @@ def test_deterministic_and_every_requirement_accounted_for() -> None:
     realised: set[str] = set[str]().union(*(o.realises for o in a.objects))
     reported = {u.requirement_id for u in a.unsupported}
     assert set(spec.requirements.ids()) == realised | reported  # nothing silently dropped
+
+
+# ---------------------------------------------------------------- 2.4b: roles, permissions, workflow, track changes
+
+REQUESTER = Role(
+    id="role-clerk",
+    name="Town Clerk",
+    may={PurchasingDocument.PURCHASE_ORDER: frozenset({Action.READ, Action.CREATE, Action.WRITE})},
+)
+HEAD = Role(
+    id="role-head",
+    name="Department Head",
+    may={PurchasingDocument.PURCHASE_ORDER: frozenset({Action.READ, Action.WRITE, Action.SUBMIT})},
+)
+TREASURER = Role(
+    id="role-treasurer", name="Treasurer", may={PurchasingDocument.PURCHASE_ORDER: frozenset({Action.READ})}
+)
+
+
+def rule(**kw: Any) -> ApprovalRule:
+    base: dict[str, Any] = {
+        "id": "rule-po",
+        "document": PurchasingDocument.PURCHASE_ORDER,
+        "amount_includes_tax": True,
+        "tiers": (
+            ApprovalTier(up_to=Decimal("2500"), approver_roles=frozenset({"role-head"})),
+            ApprovalTier(up_to=None, approver_roles=frozenset({"role-treasurer"})),
+        ),
+        "self_approval_allowed": False,
+        "higher_tier_may_approve": False,
+    }
+    return ApprovalRule(**{**base, **kw})
+
+
+def wf_reqs(r: ApprovalRule | None = None, roles: tuple[Role, ...] = (REQUESTER, HEAD, TREASURER)) -> Requirements:
+    return reqs(roles=roles, approval_rules=(r or rule(),))
+
+
+def test_order_roles_before_budgets_then_workflow_permissions_tracking() -> None:
+    kinds = [o.doctype for o in map_requirements(reqs(budget(), roles=(HEAD,), approval_rules=())).objects]
+    assert kinds.index("Role") < kinds.index("Budget") < kinds.index("Custom DocPerm") < kinds.index("Property Setter")
+    w = [o.doctype for o in map_requirements(wf_reqs()).objects]
+    assert w.index("Workflow State") < w.index("Workflow") < w.index("Custom DocPerm")
+    assert max(i for i, d in enumerate(w) if d == "Role") < w.index("Workflow")
+
+
+def test_permissions_one_row_per_role_and_doctype() -> None:
+    perms = [o for o in map_requirements(wf_reqs()).objects if o.doctype == "Custom DocPerm"]
+    assert len(perms) == 3 * 5
+    clerk_po = next(o for o in perms if o.natural_key == {"parent": "Purchase Order", "role": "Town Clerk",
+                                                          "permlevel": 0, "if_owner": 0})  # fmt: skip
+    assert clerk_po.fields == {"read": 1, "write": 1, "create": 1, "submit": 0, "cancel": 0}
+    assert clerk_po.if_absent == "create"
+    clerk_budget = next(
+        o for o in perms if o.natural_key["parent"] == "Budget" and o.natural_key["role"] == "Town Clerk"
+    )
+    assert clerk_budget.fields == dict.fromkeys(("read", "write", "create", "submit", "cancel"), 0)
+    assert clerk_budget.if_absent == "ignore"  # no access: nothing to create, but an existing row is narrowed
+
+
+def test_workflow_tiers_without_higher_tier_approval() -> None:
+    wf = by_id(wf_reqs())["erp-workflow-rule-po"]
+    assert wf.natural_key == {"document_type": "Purchase Order", "is_active": 1}
+    assert wf.create_only == {"workflow_name": "Purchase Order Approval", "workflow_state_field": "workflow_state"}
+    t = [
+        (x["state"], x["action"], x["allowed"], x["condition"], x["allow_self_approval"])
+        for x in wf.fields["transitions"]
+    ]
+    assert t == [
+        ("Draft", "Submit for Approval", "Town Clerk", None, 1),  # always 1 on submit (stage-1 row 6)
+        ("Pending", "Approve", "Department Head", "doc.grand_total <= 2500.00", 0),
+        ("Pending", "Approve", "Treasurer", "doc.grand_total > 2500.00", 0),
+        ("Pending", "Reject", "Department Head", "doc.grand_total <= 2500.00", 0),
+        ("Pending", "Reject", "Treasurer", "doc.grand_total > 2500.00", 0),
+    ]
+    assert [(s["state"], s["doc_status"], s["allow_edit"]) for s in wf.fields["states"]] == [
+        ("Draft", "0", "Town Clerk"),
+        ("Pending", "0", "Department Head"),
+        ("Approved", "1", "Treasurer"),
+        ("Rejected", "0", "Department Head"),
+    ]
+
+
+def test_workflow_higher_tier_may_approve_and_net_total() -> None:
+    wf = by_id(wf_reqs(rule(higher_tier_may_approve=True, amount_includes_tax=False, self_approval_allowed=True)))
+    t = [(x["action"], x["allowed"], x["condition"], x["allow_self_approval"])
+         for x in wf["erp-workflow-rule-po"].fields["transitions"] if x["action"] == "Approve"]  # fmt: skip
+    assert t == [("Approve", "Department Head", "doc.net_total <= 2500.00", 1), ("Approve", "Treasurer", None, 1)]
+
+
+def test_workflow_reports_missing_approver_rights_and_own_department_without_blocking() -> None:
+    tiers = (
+        ApprovalTier(
+            up_to=None, approver_roles=frozenset({"role-treasurer"}), approver_scope=ApproverScope.OWN_DEPARTMENT
+        ),
+    )
+    m = map_requirements(wf_reqs(rule(tiers=tiers)))
+    notes = [u for u in m.unsupported if u.requirement_id == "rule-po"]
+    assert {u.kind for u in notes} == {"reported"} and not any(u.blocking for u in m.unsupported)
+    text = " ".join(u.reason for u in notes)
+    assert "Treasurer lacks submit, write on Purchase Order" in text and "own department" in text
+
+
+def test_workflow_without_any_requester_is_a_spec_gap() -> None:
+    m = map_requirements(wf_reqs(roles=(HEAD, TREASURER)))
+    assert [(u.requirement_id, u.kind) for u in m.unsupported if u.blocking] == [("rule-po", "spec_gap")]
+    assert not [o for o in m.objects if o.doctype == "Workflow"]
+
+
+def test_only_purchase_order_rules_are_mapped() -> None:
+    m = map_requirements(wf_reqs(rule(document=PurchasingDocument.MATERIAL_REQUEST)))
+    assert [(u.requirement_id, u.kind) for u in m.unsupported if u.blocking] == [("rule-po", "not_mapped_yet")]
+
+
+def test_protected_roles_listed_and_long_ids_fit() -> None:
+    long_id = "role-" + "x" * 59
+    r = Role(id=long_id, name="Auditor", protected=True)
+    m = map_requirements(reqs(roles=(r,)))
+    assert m.protected_roles == {"Auditor"}
+    assert all(len(o.keel_id) <= 64 for o in m.objects)
+    assert len({o.keel_id for o in m.objects}) == len(m.objects)
+
+
+def test_draft_editor_prefers_a_role_that_only_requests() -> None:
+    head_can_create = HEAD.model_copy(
+        update={
+            "may": {
+                PurchasingDocument.PURCHASE_ORDER: frozenset({Action.READ, Action.CREATE, Action.WRITE, Action.SUBMIT})
+            }
+        }
+    )
+    wf = by_id(wf_reqs(roles=(REQUESTER, head_can_create, TREASURER)))["erp-workflow-rule-po"]
+    assert wf.fields["states"][0]["allow_edit"] == "Town Clerk"  # not "Department Head", although it sorts first
+    submitters = [t["allowed"] for t in wf.fields["transitions"] if t["action"] == "Submit for Approval"]
+    assert submitters == ["Town Clerk", "Department Head"]

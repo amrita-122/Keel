@@ -41,6 +41,10 @@ class MemorySite:
         self.reads += 1
         return next(r for r in self.records[doctype] if r["name"] == name)
 
+    def count(self, doctype: str, filters: Mapping[str, JsonValue]) -> int:
+        self.reads += 1
+        return len(self.find(doctype, filters))
+
 
 def obj(keel_id: str, doctype: str, key: dict[str, JsonValue], fields: dict[str, JsonValue]) -> ImplementationObject:
     return ImplementationObject(
