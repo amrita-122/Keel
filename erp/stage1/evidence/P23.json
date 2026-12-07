@@ -1,0 +1,63 @@
+{
+  "evidence_id": "P23@20261207T055939Z",
+  "checklist_row": 23,
+  "question": "Can one Budget be checked against a cost centre and a fund together (budget_against Cost Center plus the fund dimension field)?",
+  "answer": "No. A Budget with budget_against Cost Center and the fund field set is stored and submitted, but ERPNext checks it as two independent limits: against the cost centre (spending with any fund is counted) and against the fund (spending on any cost centre is counted). It cannot express 'this cost centre and this fund together'; setting the fund on a cost-centre budget silently caps the whole fund at that amount.",
+  "site": "harrison-probe.localhost",
+  "versions": {
+    "frappe": "16.55.1",
+    "erpnext": "16.53.0"
+  },
+  "observations": {
+    "insert": [
+      200,
+      null,
+      []
+    ],
+    "submit": [
+      200,
+      null,
+      []
+    ],
+    "stored": {
+      "name": "BUDGET-00000009",
+      "docstatus": 1,
+      "budget_against": "Cost Center",
+      "cost_center": "Main - TOH",
+      "fund": "General Fund"
+    },
+    "journal_entries": {
+      "same_cc_same_fund": [
+        417,
+        "BudgetError",
+        [
+          "Annual Budget for Account 5201 - Administrative Expenses - TOH against Cost Center: Main - TOH is $ 1,000.00. It will be exceeded by $ 500.00"
+        ]
+      ],
+      "same_cc_other_fund": [
+        417,
+        "BudgetError",
+        [
+          "Annual Budget for Account 5201 - Administrative Expenses - TOH against Cost Center: Main - TOH is $ 1,000.00. It will be exceeded by $ 500.00"
+        ]
+      ],
+      "other_cc_same_fund": [
+        417,
+        "BudgetError",
+        [
+          "Annual Budget for Account 5201 - Administrative Expenses - TOH against Fund General Fund is $ 1,000.00. It is already exceeded by $ 500.00. Total Expenses booked through - Actual Expenses - $ 1,500.00Material Requests - $ 0.00Unbilled Orders - $ 0.00"
+        ]
+      ]
+    },
+    "blocked": {
+      "same_cc_same_fund": true,
+      "same_cc_other_fund": true,
+      "other_cc_same_fund": true
+    },
+    "message_subjects": {
+      "same_cc_same_fund": "Annual Budget for Account 5201 - Administrative Expenses - TOH against Cost Center: Main - TOH",
+      "same_cc_other_fund": "Annual Budget for Account 5201 - Administrative Expenses - TOH against Cost Center: Main - TOH",
+      "other_cc_same_fund": "Annual Budget for Account 5201 - Administrative Expenses - TOH against Fund General Fund"
+    }
+  }
+}

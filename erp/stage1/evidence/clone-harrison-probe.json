@@ -1,9 +1,9 @@
 {
-  "evidence_id": "clone-harrison-probe@20261130T042509Z",
+  "evidence_id": "clone-harrison-probe@20261207T055938Z",
   "probes": ["P01", "P12", "P20"],
   "source": "harrison.localhost (live bench)", "target": "harrison-probe.localhost (scratch bench)",
-  "backup_file": "sites/harrison.localhost/private/backups/20261129_232449-harrison_localhost-database.sql.gz", "backup_bytes": 1083604,
-  "seconds": { "backup_live": 1.48,"copy_to_scratch": 0.13,"drop_old_clone": 0.82,"new_site": 8.61,"restore": 3.32,"hygiene": 2.94, "total": 17.49 },
+  "backup_file": "sites/harrison.localhost/private/backups/20261207_005922-harrison_localhost-database.sql.gz", "backup_bytes": 1118644,
+  "seconds": { "backup_live": 0.94,"copy_to_scratch": 0.09,"drop_old_clone": 0.7,"new_site": 6.53,"restore": 2.96,"hygiene": 2.6, "total": 13.98 },
   "checks": {
     "clone_admin_login_with_LIVE_password_http": 401,
     "clone_admin_login_with_scratch_password_http": 200,
