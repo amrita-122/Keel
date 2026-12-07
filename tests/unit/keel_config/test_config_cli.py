@@ -71,3 +71,28 @@ def test_blocked_plan_render() -> None:
     assert plan.blocked
     text = render(plan)
     assert "BLOCKED: 1 item(s)" in text and "budget-x [erpnext_cannot]: why (evidence: P23)" in text
+
+
+def test_approve_records_only_after_typed_confirmation(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import sqlalchemy as sa
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from keel_config.db import Approval, upgrade
+
+    engine = sa.create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    upgrade(engine)
+    sessions = sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(cli, "_sessions", lambda: sessions)
+
+    assert cli.main(["approve", str(EXAMPLE)], ask=lambda _p: "yes") == 1  # anything but "approve" declines
+    with sessions() as s:
+        assert s.scalars(sa.select(Approval)).all() == []
+    assert cli.main(["approve", str(EXAMPLE)], ask=lambda _p: "approve") == 0
+    out = capsys.readouterr().out
+    assert "requirements hash: sha256:" in out and "approved by" in out
+    with sessions() as s:
+        (a,) = s.scalars(sa.select(Approval)).all()
+    assert a.client == "example-village" and a.requirements_hash.startswith("sha256:")

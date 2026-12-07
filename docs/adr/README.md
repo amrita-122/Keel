@@ -20,6 +20,7 @@ Proposals wait in [../pending-decisions.md](../pending-decisions.md).
 | [0007](0007-case-001-documents-written-by-claude.md) | The case-001 Harrison document set is written by Claude, labelled as such | amends workflow.md, ADR 0005 item 3 |
 | [0008](0008-user-permissions-read-only.md) | Keel reads and reports User Permission records, never writes them (D-05) | narrows §6 managed scope |
 | [0009](0009-phase-2-dependencies-and-spec-format.md) | Phase 2 dependencies: YAML specs (safe_load), Alembic, pydantic-settings | none |
+| [0010](0010-phase-2-apply-approval-and-operations-log.md) | Phase 2 apply: approval record, managed-field snapshots, test databases | none |
 
 ## Approved on 2026-11-24, no ADR written yet
 Amrita approved these decisions (D-06, D-08; D-05 is now [ADR 0008](0008-user-permissions-read-only.md)). Each gets an ADR before the stage it affects starts. Until then,
