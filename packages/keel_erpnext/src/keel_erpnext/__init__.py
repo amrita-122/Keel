@@ -8,6 +8,7 @@ from keel_erpnext.client import (
     PasswordAuth,
     Precondition,
     TokenAuth,
+    mismatched_fields,
 )
 from keel_erpnext.errors import (
     AlreadyExists,
@@ -46,5 +47,6 @@ __all__ = [
     "UnexpectedResponse",
     "ValidationFailed",
     "WriteRefused",
+    "mismatched_fields",
     "scratch",
 ]
