@@ -42,6 +42,20 @@ with every validation error and where it is.
 | `approval_rules` | `id`, `document`, `amount_includes_tax`, `self_approval_allowed`, `higher_tier_may_approve`, `tiers` | One rule per document |
 | `tiers` (in a rule) | `up_to` (inclusive upper limit; `null` = no limit), `approver_roles` (role ids), `approver_scope` (`any` or `own_department`) | Listed from lowest to highest. Limits strictly increase. Only the last tier has `up_to: null`, and it must. `own_department` needs per-person User Permissions, which Keel never writes (ADR 0008), so it is reported but not enforced |
 
+## What ERPNext can realise (checked by `python -m keel_config diff`)
+Some valid specs cannot be built in ERPNext 16.53.0. The diff lists them under **BLOCKED** with the evidence, and
+they need an answer (usually a spec change) before any apply:
+- **A budget with both `department` and `fund`.** ERPNext checks a fund on a cost-centre budget as a separate,
+  fund-wide limit (probe P23). Give each budget a department only.
+- **`checked_at` combinations.** `material_request` needs `purchase_order` and `actual_expense`; `purchase_order`
+  needs `actual_expense` (stage-1 row 15).
+- **Account numbers 1000, 2000, 3000, 4000, 5000** are the root accounts of the "Standard with Numbers" chart.
+  An account without `parent` is placed under the root of its `root_type`. Accounts (and budgets) under a refused
+  account are refused too.
+- Department `code` and fund `code` are kept in the spec only; they are not written to ERPNext (a cost-centre number
+  would change the record's name).
+- `organization` is a reserved requirement id. A provenance entry for it is optional.
+
 ## provenance
 Every requirement id needs an entry, and every entry needs a requirement id:
 ```yaml

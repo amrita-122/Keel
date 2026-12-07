@@ -11,7 +11,7 @@ import pytest
 import yaml
 from pydantic import JsonValue
 
-from keel_spec import SpecLoadError, load_spec, parse_yaml, plan_hash, requirements_hash
+from keel_spec import ORGANIZATION_ID, SpecLoadError, load_spec, parse_yaml, plan_hash, requirements_hash
 from keel_spec.models import Spec
 
 EXAMPLE = Path(__file__).resolve().parents[3] / "packages/keel_spec/examples/example-village.yaml"
@@ -291,3 +291,18 @@ def test_plan_hash_order_free_and_value_sensitive() -> None:
 def test_plan_hash_needs_unique_keel_ids(changes: list[dict[str, Any]]) -> None:
     with pytest.raises(ValueError, match="unique string keel_id"):
         plan_hash(changes)
+
+
+def test_organization_is_a_reserved_requirement_id(raw: dict[str, Any]) -> None:
+    spec = load_spec(EXAMPLE)
+    assert spec.requirements.ids()[ORGANIZATION_ID] == "organization"
+    assert ORGANIZATION_ID not in spec.provenance  # provenance for it is optional
+    ok = copy.deepcopy(raw)
+    ok["implementation"] = {
+        "objects": [
+            {"keel_id": "erp-company", "doctype": "D", "natural_key": {"n": "x"}, "realises": [ORGANIZATION_ID]}
+        ]
+    }
+    assert build(ok).implementation.objects[0].realises == {ORGANIZATION_ID}
+    raw["requirements"]["departments"][0]["id"] = ORGANIZATION_ID
+    _expect(raw, "reserved for the organization block")

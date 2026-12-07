@@ -22,6 +22,9 @@ from typing import Annotated, Literal, Protocol
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 SCHEMA_VERSION = 1
+ORGANIZATION_ID = "organization"
+"""Reserved requirement id for the `organization` block, which has no id of its own. Implementation objects that
+realise it (the Company) name it in `realises`; no other requirement may use this id."""
 
 KeelId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
 Money = Annotated[
@@ -203,11 +206,12 @@ class Requirements(_Model):
             "role": self.roles,
             "approval_rule": self.approval_rules,
         }
-        out: dict[str, str] = {}
+        out: dict[str, str] = {ORGANIZATION_ID: "organization"}
         for kind, items in groups.items():
             for item in items:
                 if item.id in out:
-                    raise ValueError(f"duplicate requirement id {item.id!r} ({out[item.id]} and {kind})")
+                    what = "reserved for the organization block" if item.id == ORGANIZATION_ID else out[item.id]
+                    raise ValueError(f"duplicate requirement id {item.id!r} ({what} and {kind})")
                 out[item.id] = kind
         return out
 
@@ -334,7 +338,7 @@ class Spec(_Model):
     def _cross_layer(self) -> Spec:
         ids = self.requirements.ids()
         errors: list[str] = []
-        if missing := sorted(set(ids) - set(self.provenance)):
+        if missing := sorted(set(ids) - set(self.provenance) - {ORGANIZATION_ID}):  # organization: optional
             errors.append(f"requirements without provenance: {', '.join(missing)}")
         if unknown := sorted(set(self.provenance) - set(ids)):
             errors.append(f"provenance for unknown requirement ids: {', '.join(unknown)}")

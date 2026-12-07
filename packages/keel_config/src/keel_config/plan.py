@@ -26,6 +26,7 @@ from typing import Any, Protocol
 from pydantic import JsonValue
 
 from keel_erpnext import ErpClient, mismatched_fields
+from keel_erpnext.mapping import Unsupported
 from keel_spec import plan_hash
 from keel_spec.models import ImplementationObject, Spec
 
@@ -112,6 +113,12 @@ class Plan:
     site: str
     requirements_hash: str
     items: tuple[PlanItem, ...]
+    unsupported: tuple[Unsupported, ...] = ()
+    """Requirements the mapping could not realise. Any entry blocks apply until a human answers it."""
+
+    @property
+    def blocked(self) -> bool:
+        return bool(self.unsupported)
 
     @property
     def plan_hash(self) -> str:
@@ -143,14 +150,19 @@ def resolve_implementation(spec: Spec, generated: Sequence[ImplementationObject]
 
 
 def compute_plan(
-    objects: Sequence[ImplementationObject], reader: SiteReader, *, site: str, requirements_hash: str
+    objects: Sequence[ImplementationObject],
+    reader: SiteReader,
+    *,
+    site: str,
+    requirements_hash: str,
+    unsupported: Sequence[Unsupported] = (),
 ) -> Plan:
     """Read-only diff of `objects` (in dependency order) against the site behind `reader`."""
     dupes = sorted(k for k, n in Counter(o.keel_id for o in objects).items() if n > 1)
     if dupes:
         raise InvalidObjects("duplicate keel_id in implementation objects: " + ", ".join(dupes))
     items = tuple(_diff_one(step, obj, reader) for step, obj in enumerate(objects, 1))
-    return Plan(site=site, requirements_hash=requirements_hash, items=items)
+    return Plan(site=site, requirements_hash=requirements_hash, items=items, unsupported=tuple(unsupported))
 
 
 def _diff_one(step: int, obj: ImplementationObject, reader: SiteReader) -> PlanItem:
@@ -189,6 +201,11 @@ def render(plan: Plan) -> str:
         "counts: " + ", ".join(f"{k} {v}" for k, v in plan.counts().items()),
         "",
     ]
+    if plan.blocked:
+        lines.append(f"BLOCKED: {len(plan.unsupported)} requirement(s) need an open question answered before apply")
+        for u in plan.unsupported:
+            lines.append(f"  - {u.requirement_id} [{u.kind}]: {u.reason} (evidence: {u.evidence})")
+        lines.append("")
     for i in plan.items:
         target = i.name or "(new)"
         lines.append(f"{i.step:>3} {i.action.value:<6} {i.doctype} {target}  [{i.keel_id}]")

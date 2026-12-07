@@ -2,9 +2,10 @@
 
 from keel_spec.hashing import canonical_json, plan_hash, requirements_hash
 from keel_spec.loading import SpecLoadError, load_spec, parse_yaml
-from keel_spec.models import SCHEMA_VERSION, Spec
+from keel_spec.models import ORGANIZATION_ID, SCHEMA_VERSION, Spec
 
 __all__ = [
+    "ORGANIZATION_ID",
     "SCHEMA_VERSION",
     "Spec",
     "SpecLoadError",

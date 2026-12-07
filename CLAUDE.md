@@ -37,6 +37,8 @@ React + TS + Vite (functional, not polished). AWS only at stage 10.
 - Types: `uv run pyright`   All hooks: `uv run pre-commit run --all-files`
 - Keel Postgres: `compose/keel.sh up -d` (127.0.0.1:5433; creates `compose/keel/.env` with a random password)
 - Stage-1 probes (scratch only): `cd erp/stage1 && uv run pytest`
+- Read-only diff (scratch only): `uv run python -m keel_config diff <spec.yaml> --site <site>.localhost` (exit 0 match, 3 changes/blocked, 1 error)
+- Integration tests (scratch bench up): `uv run pytest -m integration`
 
 ## Layout
 packages/ (keel_spec, keel_config, keel_erpnext, keel_scenarios, keel_mcp_erp,
