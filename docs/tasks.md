@@ -8,7 +8,8 @@ actual results.
 
 Decisions at approval (2026-12-02): 1 = (a) Amrita writes the case-001 requirements spec; 2 = YAML; 3 = Alembic;
 4 = pydantic-settings ([ADR 0009](adr/0009-phase-2-dependencies-and-spec-format.md)). Decision 5 (how live gets the
-aligned Harrison) is taken at the end of the phase.
+aligned Harrison) is taken at the end of the phase. 2026-12-06: 2.4 split into 2.4a / 2.4b; the plan always uses the
+implementation generated from requirements; a budget ERPNext cannot check for both department and fund → refused + open question.
 
 Legend: **[MANUAL – Amrita]** = you do it by hand. **[MANUAL – never generated]** = you write it, and Claude never
 drafts, edits or suggests its content (workflow.md). Unmarked = Claude, inside the approved plan.
@@ -20,7 +21,9 @@ Phase 2 never writes to live. The engine targets scratch sites only.
 | 2.1 | Groundwork: uv workspace (`keel_spec`, `keel_erpnext`, `keel_config`), pins checked on PyPI, ruff / pyright (strict) / pre-commit, Keel Postgres in `compose/keel/`, ADR 0008 (D-05) and ADR 0009 (dependencies) | done 2026-12-02: `uv run pytest` 3 passed; ruff check and format clean; pyright 0 errors; pre-commit hooks pass. Postgres 17.12 + pgvector 0.8.7 healthy on 127.0.0.1:5433; wrong password refused from the Mac |
 | 2.2 | `keel_spec`: requirements layer, implementation layer, provenance, versions, canonical JSON, requirements hash and plan hash; YAML `safe_load` only | done 2026-12-02: `uv run pytest` 56 passed (52 spec + 4 CLI); ruff, format, pyright clean. Format reference [spec-format.md](spec-format.md); `python -m keel_spec check <file>`. Bug found by a test and fixed: `18000` vs `18000.00` hashed differently, money now stored with exactly 2 decimals |
 | 2.3 | `keel_erpnext`: httpx client, typed errors, read-only retries, `modified` on every write plus read-back, scratch-only guard, refuses `User Permission` writes (ADR 0008) | done 2026-12-02: `uv run pytest` → 105 passed (49 new, fake ERPNext). `uv run pytest -m integration` (run by Amrita) → 6 passed on scratch-test.localhost: versions, stale `modified` → Conflict with nothing overwritten, delete compare-and-set, NotFound/ValidationFailed, child-table read-back, REST list default of 20 rows and full paging. Limit: the child-table test accepts either outcome (rows written, or ReadBackMismatch), so it does not record which one ERPNext chose. Integration tests read the scratch admin password from `compose/scratch/.env`; opt-in with `-m integration` |
-| 2.4 | `keel_config` plan and read-only diff: Keel id map, dependency order, stage-1 validation rules | todo |
+| 2.4a | `keel_config` plan and read-only diff, generic part: natural-key lookup as the per-site id map, create / update / none, before-values and `modified`, AmbiguousMatch, site-independent plan hash, generated implementation layer (a written block must match) | done 2026-12-06 (`885a6a2`): `uv run pytest` → 114 passed (9 new, in-memory site); ruff, format, pyright clean |
+| 2.4a-map | ERPNext mapping in `keel_erpnext`: company, fiscal year, accounts, cost centres, Fund, budgets, in dependency order; CLI `diff`. Field names probed on scratch first. A budget with both department and fund is refused with an open question if ERPNext cannot check both (approved 2026-12-06) | todo: **blocked, Docker not running** |
+| 2.4b | Roles and permissions, workflow from approval rules, stage-1 plan validation rules | todo |
 | 2.5 | Apply, operations log (Alembic), idempotency, crash-resume, undo / undo_conflict, requirements-hash check | todo |
 | 2.6 | Empty-site build: `setup_complete`, full spec, second run all "none", conflicting edit → needs_human | todo |
 | 2.7 | Case-001 Harrison on scratch from Amrita's spec (needs M5a), then re-plant $5,000 (D-17) | todo |
