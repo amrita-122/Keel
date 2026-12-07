@@ -86,6 +86,8 @@ List each as a manual task in docs/tasks.md.
 - Never publish the repo or create external accounts or paid resources without
   my approval.
 - Never ask me to paste secrets into chat.
+- Commits are authored by me only (my git identity, no Claude co-author line) and pushed to GitHub
+  (`origin`, a public repo) right after each commit, after a secrets check. Approved 2026-12-07.
 
 ## Communication
 - I am on a Mac. No Windows or WSL instructions.
