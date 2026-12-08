@@ -46,6 +46,8 @@ class FakeErp:
             return httpx.Response(200, json={"message": "Logged In"})
         if hook := self.fail_next.pop(req.method, None):
             hook()
+        if path.startswith("/api/method/"):
+            return self._method(path.removeprefix("/api/method/"), json.loads(req.content or b"{}"))
         parts = path.removeprefix("/api/resource/").split("/", 1)
         doctype = parts[0]
         name = parts[1] if len(parts) > 1 else None
@@ -86,6 +88,51 @@ class FakeErp:
             return httpx.Response(202, json={"message": "ok"})
         return httpx.Response(405)
 
+    # Frappe 16.55.1 behaviour as read in the source (keel_erpnext/writes.py docstring), nothing more.
+    def _method(self, method: str, args: dict[str, Any]) -> httpx.Response:
+        perms = self.docs.setdefault("Custom DocPerm", {})
+        short = method.rsplit(".", 1)[-1]
+        if short == "remove":
+            for name in [n for n, r in perms.items() if r["parent"] == args["doctype"] and r["role"] == args["role"]
+                         and int(r["permlevel"]) == int(args["permlevel"])
+                         and int(r.get("if_owner", 0)) == int(args["if_owner"])]:  # fmt: skip
+                del perms[name]
+            self.writes.append(("METHOD", short, args["doctype"]))
+            return httpx.Response(200, json={"message": None})
+        if short in ("add", "update"):
+            parent = args["parent"] if short == "add" else args["doctype"]
+            if not any(r["parent"] == parent for r in perms.values()):  # setup_custom_perms → copy_perms
+                for std in self.docs.get("DocType", {}).get(parent, {}).get("permissions", []):
+                    self._perm_row({**std, "parent": parent})
+            mine = [r for r in perms.values() if r["parent"] == parent and r["role"] == args["role"]
+                    and int(r["permlevel"]) == int(args["permlevel"])]  # fmt: skip
+            if short == "add":
+                if not any(int(r.get("if_owner", 0)) == 0 for r in mine):
+                    self._perm_row({"parent": parent, "role": args["role"], "permlevel": args["permlevel"],
+                                    "if_owner": 0, "read": 1})  # fmt: skip
+            elif mine:  # update_permission_property: looked up WITHOUT if_owner, first row wins
+                mine[0].update({args["ptype"]: args["value"]}, modified=self.tick())
+            self.writes.append(("METHOD", short, parent))
+            return httpx.Response(200, json={"message": None})
+        if short == "revise_budget":
+            budgets = self.docs["Budget"]
+            old = budgets[args["budget_name"]]
+            if old["docstatus"] == 1:
+                old.update(docstatus=2, modified=self.tick())
+            new_name = f"{old['name']}-{sum(1 for b in budgets.values() if b.get('revision_of') == old['name']) + 1}"
+            budgets[new_name] = {**old, "name": new_name, "docstatus": 0, "revision_of": old["name"],
+                                 "modified": self.tick()}  # fmt: skip
+            self.writes.append(("METHOD", short, new_name))
+            return self._maybe_lose("METHOD", {"message": new_name})
+        return httpx.Response(403, json={"exc_type": "PermissionError"})
+
+    def _perm_row(self, fields: dict[str, Any]) -> None:
+        perms = self.docs["Custom DocPerm"]
+        name = f"perm-{len(perms) + 1}"
+        flags = {f: 0 for f in ("read", "write", "create", "submit", "cancel")}
+        given = {k: v for k, v in fields.items() if k != "name"}
+        perms[name] = {"permlevel": 0, "if_owner": 0, **flags, **given, "name": name, "modified": self.tick()}
+
     def _maybe_lose(self, method: str, payload: dict[str, Any]) -> httpx.Response:
         if method in self.lose_response:
             self.lose_response.discard(method)
@@ -104,6 +151,8 @@ class FakeErp:
 def _match(stored: Any, op: str, wanted: Any) -> bool:
     if op == "in":
         return stored in wanted
+    if op == "!=":
+        return not _match(stored, "=", wanted)
     if isinstance(wanted, bool | int) and isinstance(stored, bool | int):
         return int(stored) == int(wanted)
     return stored == wanted

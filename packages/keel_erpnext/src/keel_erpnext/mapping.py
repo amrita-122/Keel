@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import JsonValue
@@ -390,7 +391,20 @@ def _permissions(r: Role) -> list[Obj]:
 
 
 def _amount(value: object) -> str:
+    """An amount inside a workflow condition (Python source text)."""
     return str(value)
+
+
+def currency_value(value: Decimal) -> int | float:
+    """A Currency field value as a JSON number. ERPNext compares it with numbers in `validate` without casting
+    (`Budget.validate_budget_amount`: `self.budget_amount <= 0`), so a string raises TypeError → HTTP 500 (found on
+    the scratch clone 2026-12-07). A value a float cannot hold exactly is refused rather than rounded."""
+    if value == value.to_integral_value():
+        return int(value)
+    number = float(value)
+    if Decimal(repr(number)) != value.normalize():
+        raise ValueError(f"amount {value} cannot be sent to ERPNext exactly")
+    return number
 
 
 def _transition(
@@ -563,7 +577,7 @@ def _budget_problem(b: Budget) -> Unsupported | None:
 
 
 def _budget_fields(b: Budget) -> dict[str, JsonValue]:
-    fields: dict[str, JsonValue] = {"budget_amount": str(b.amount)}
+    fields: dict[str, JsonValue] = {"budget_amount": currency_value(b.amount)}
     for stage, (applicable, annual, monthly) in _STAGE_FIELDS.items():
         on = stage in b.checked_at
         fields[applicable] = int(on)

@@ -314,7 +314,7 @@ def test_submit_checks_docstatus() -> None:
 # ---------------------------------------------------------------- refused writes (before any request)
 
 
-@pytest.mark.parametrize("doctype", ["User Permission", "User"])
+@pytest.mark.parametrize("doctype", ["User Permission", "User", "Custom DocPerm"])
 def test_never_written_doctypes(doctype: str) -> None:
     fake = Fake()
     c = client(fake)
@@ -366,6 +366,8 @@ def test_methods_must_be_listed() -> None:
         c.call_write("frappe.client.delete", {"doctype": "Budget"}, precondition=None)
     with pytest.raises(WriteRefused):
         c.call_read("frappe.client.set_value")
+    with pytest.raises(WriteRefused):  # would drop every custom permission of a doctype
+        c.call_write("frappe.core.page.permission_manager.permission_manager.reset", {}, precondition=None)
     assert fake.requests == []
 
 

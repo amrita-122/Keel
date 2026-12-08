@@ -46,6 +46,8 @@ class RunStatus(StrEnum):
     APPLYING = "applying"
     APPLIED = "applied"
     NEEDS_HUMAN = "needs_human"
+    UNDOING = "undoing"
+    UNDONE = "undone"
 
 
 class OpState(StrEnum):
@@ -53,6 +55,7 @@ class OpState(StrEnum):
     APPLYING = "applying"
     APPLIED = "applied"
     FAILED = "failed"
+    UNDOING = "undoing"
     UNDONE = "undone"
     UNDO_CONFLICT = "undo_conflict"
 

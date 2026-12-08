@@ -118,3 +118,14 @@ None recorded yet. Format: need · why native is insufficient (evidence id) · p
   with `parent = User` instead. Seen 2026-11-29 (P21).
 - **Setup wizard is not saved until the last button.** Nothing is written (no Company, `setup_complete = 0`) until the
   final step is submitted. Seen 2026-11-25 in the frontend access log.
+- **Currency values must be numbers over REST.** `Budget.validate_budget_amount` compares `budget_amount <= 0` without
+  casting; a JSON string ("1501") raises TypeError → HTTP 500 (insert or update). Seen 2026-12-07 on the clone
+  (`tests/integration/test_apply_scratch.py::test_revise_budget_on_a_clone`).
+- **A Role cannot be deleted while a Custom DocPerm row names it** (HTTP 417 LinkExistsError), even with every flag
+  0. Undo removes a permission row Keel added before deleting the role. Seen 2026-12-07 on scratch-test.
+- **`permission_manager.update` ignores `if_owner`.** It finds the row by doctype, role and permlevel only
+  (Frappe 16.55.1 `permissions.py:683`, source read, not probed); `remove` does match `if_owner`. Keel refuses a role
+  with more than one row at a level (`keel_erpnext/writes.py`).
+- **A custom DocType can be created over REST** (`POST /api/resource/DocType`, `custom = 1`) by Administrator on a
+  site that is not in developer mode; the table exists at once. Seen 2026-12-07 on scratch-test
+  (`test_doctype_create_applies_and_is_not_undone`).

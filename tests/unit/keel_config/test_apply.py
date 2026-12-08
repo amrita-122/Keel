@@ -47,12 +47,22 @@ from keel_spec.models import (
 ME = "unit-owner"
 
 
-@pytest.fixture
-def sessions() -> Iterator[sessionmaker[Session]]:
+def memory_sessions() -> Iterator[sessionmaker[Session]]:
     engine = sa.create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     upgrade(engine)  # the real migration, not create_all
     yield sessionmaker(engine, expire_on_commit=False)
     engine.dispose()
+
+
+def approved_spec(sessions: sessionmaker[Session]) -> Spec:
+    sp = make_spec()
+    approve(sessions, sp, approved_by="amrita")
+    return sp
+
+
+@pytest.fixture
+def sessions() -> Iterator[sessionmaker[Session]]:
+    yield from memory_sessions()
 
 
 def make_spec(year_end: str = "2026-12-31", version: int = 1) -> Spec:
@@ -103,9 +113,7 @@ def run_row(sessions: sessionmaker[Session], run_id: Any) -> Run:
 
 @pytest.fixture
 def spec(sessions: sessionmaker[Session]) -> Spec:
-    sp = make_spec()
-    approve(sessions, sp, approved_by="amrita")
-    return sp
+    return approved_spec(sessions)
 
 
 def test_apply_creates_everything_then_second_plan_is_all_none_with_zero_writes(
@@ -269,12 +277,12 @@ def test_resume_refuses_when_someone_else_changed_the_record(sessions: sessionma
     assert "someone else changed it" in ops(sessions, run_id)[1].error
 
 
-def test_operations_needing_step_2_5b_refused_before_any_write(sessions: sessionmaker[Session], spec: Spec) -> None:
+def test_doctype_field_changes_refused_before_any_write(sessions: sessionmaker[Session], spec: Spec) -> None:
     erp = FakeErp()
-    erp.add("DocType", "Budget", permissions=[])  # standard rows for the permission fallback: none for role X
-    perm = obj("perm-x", "Custom DocPerm", {"parent": "Budget", "role": "X"}, {"read": 1})
-    run_id = planned(erp, sessions, spec, [*OBJS, perm])
-    with pytest.raises(UnsupportedOperation, match="perm-x"):
+    erp.add("DocType", "Fund", custom=1, fields=[{"fieldname": "fund_name", "fieldtype": "Data"}])
+    change = obj("dt-fund", "DocType", {"name": "Fund"}, {"fields": [{"fieldname": "code", "fieldtype": "Data"}]})
+    run_id = planned(erp, sessions, spec, [*OBJS, change])
+    with pytest.raises(UnsupportedOperation, match="dt-fund"):
         run_apply(erp, sessions, run_id, spec)
     assert erp.writes == []
 

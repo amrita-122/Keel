@@ -117,7 +117,7 @@ def test_children_ordered_after_parents_whatever_the_input_order() -> None:
 
 def test_budget_fields_per_stage() -> None:
     f = by_id(reqs(budget()))["budget-roads"].fields
-    assert f["budget_amount"] == "64000.00"
+    assert f["budget_amount"] == 64000 and isinstance(f["budget_amount"], int)  # a number: ERPNext compares it
     assert f["applicable_on_material_request"] == 1 and f["applicable_on_purchase_order"] == 1
     assert f["action_if_annual_budget_exceeded_on_po"] == "Stop"
     assert f["action_if_accumulated_monthly_budget_exceeded_on_po"] == "Warn"
@@ -307,3 +307,14 @@ def test_draft_editor_prefers_a_role_that_only_requests() -> None:
     assert wf.fields["states"][0]["allow_edit"] == "Town Clerk"  # not "Department Head", although it sorts first
     submitters = [t["allowed"] for t in wf.fields["transitions"] if t["action"] == "Submit for Approval"]
     assert submitters == ["Town Clerk", "Department Head"]
+
+
+def test_currency_values_are_numbers_and_never_rounded() -> None:
+    from decimal import Decimal
+
+    from keel_erpnext.mapping import currency_value
+
+    assert currency_value(Decimal("64000.00")) == 64000
+    assert currency_value(Decimal("1234.56")) == 1234.56
+    with pytest.raises(ValueError, match="exactly"):
+        currency_value(Decimal("12345678901234567.89"))

@@ -5,6 +5,7 @@
     python -m keel_config approve <spec.yaml> [--yes]        record your approval of the spec's requirements hash
     python -m keel_config plan <spec.yaml> --site <site>     diff, then store the plan as a run (prints its id)
     python -m keel_config apply <run id> --spec <spec.yaml>  apply or resume a run (needs an approval)
+    python -m keel_config undo <run id> [--yes]              reverse an applied run (refused if any step can't be)
     python -m keel_config status <run id>                    the run and its operations
 
 Exit codes: 0 done; 1 error or refused; 2 usage; 3 diff found changes or blocked items; 4 the run needs a human;
@@ -29,6 +30,7 @@ from keel_config.apply import ApplyError, OutcomeUnknown, apply_run, approve, sa
 from keel_config.db import Operation, Run, RunStatus, upgrade
 from keel_config.plan import ErpReader, Plan, PlanError, compute_plan, render, resolve_implementation
 from keel_config.settings import KeelDbSettings, ScratchSettings
+from keel_config.undo import undo_run
 from keel_erpnext import ErpClient, ErpError, PasswordAuth, ScratchTarget, scratch
 from keel_erpnext.mapping import map_requirements
 from keel_spec import SpecLoadError, load_spec, requirements_hash
@@ -52,6 +54,9 @@ def _parser() -> argparse.ArgumentParser:
     apl = sub.add_parser("apply", help="apply or resume a run")
     apl.add_argument("run_id", type=uuid.UUID)
     apl.add_argument("--spec", type=Path, required=True)
+    un = sub.add_parser("undo", help="undo an applied run")
+    un.add_argument("run_id", type=uuid.UUID)
+    un.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     st = sub.add_parser("status", help="show a run")
     st.add_argument("run_id", type=uuid.UUID)
     return parser
@@ -80,6 +85,8 @@ def main(argv: list[str], *, ask: Callable[[str], str] = input) -> int:
             return 0
         if args.command == "apply":
             return _apply(args.run_id, args.spec)
+        if args.command == "undo":
+            return _undo(args.run_id, args.yes, ask)
         return _status(args.run_id)
     except (SpecLoadError, OSError) as e:
         print(f"spec: {e}", file=sys.stderr)
@@ -169,6 +176,28 @@ def _apply(run_id: uuid.UUID, spec_path: Path) -> int:
     owner = f"{getpass.getuser()}@cli"
     with _client(target) as client:
         status = apply_run(sessions, run_id, spec=spec, client=client, owner=owner)
+    print(f"run {run_id}: {status.value}")
+    if status is RunStatus.NEEDS_HUMAN:
+        _status(run_id)
+        return 4
+    return 0
+
+
+def _undo(run_id: uuid.UUID, yes: bool, ask: Callable[[str], str]) -> int:
+    sessions = _sessions()
+    with sessions() as s:
+        run = s.get(Run, run_id)
+        if run is None:
+            print(f"run {run_id} does not exist", file=sys.stderr)
+            return 1
+        site = run.site
+    target = scratch(site)  # the stored site is guarded again before credentials are read
+    _status(run_id)
+    if not yes and ask("Type 'undo' to reverse this run: ").strip() != "undo":
+        print("not undone")
+        return 1
+    with _client(target) as client:
+        status = undo_run(sessions, run_id, client=client, owner=f"{getpass.getuser()}@cli")
     print(f"run {run_id}: {status.value}")
     if status is RunStatus.NEEDS_HUMAN:
         _status(run_id)

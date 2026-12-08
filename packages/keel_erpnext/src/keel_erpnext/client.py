@@ -47,8 +47,10 @@ from keel_erpnext.target import ScratchTarget
 
 Doc = dict[str, Any]
 
-NEVER_WRITTEN = frozenset({"User Permission", "User"})
-"""ADR 0008 (User Permissions are read and reported only) and brief §6 (Keel does not manage people's accounts)."""
+NEVER_WRITTEN = frozenset({"User Permission", "User", "Custom DocPerm"})
+"""ADR 0008 (User Permissions are read and reported only), brief §6 (Keel does not manage people's accounts), and
+Custom DocPerm: one raw row replaces every standard row of its doctype (Frappe `model/meta.py:637-650`), so
+permissions change only through the permission manager methods below (`keel_erpnext.writes`)."""
 
 READ_METHODS = frozenset(
     {
@@ -63,6 +65,12 @@ WRITE_METHODS = frozenset(
         "frappe.model.rename_doc.update_document_title",  # stage-1 row 11
         "erpnext.accounts.utils.update_cost_center",  # stage-1 row 11 (cost centre rename)
         "erpnext.accounts.doctype.budget.budget.revise_budget",  # stage-1 row 10 / D-14
+        # Permission manager (System Manager only; copy the standard rows before changing one). A narrowing is an
+        # update to 0; `remove` is used only by undo, for a row Keel itself added (a Role cannot be deleted while a
+        # permission row names it: LinkExistsError, scratch probe 2026-12-07). Never `reset`.
+        "frappe.core.page.permission_manager.permission_manager.add",
+        "frappe.core.page.permission_manager.permission_manager.update",
+        "frappe.core.page.permission_manager.permission_manager.remove",
     }
 )
 _SYSTEM_FIELDS = frozenset({"name", "modified", "docstatus", "doctype", "owner", "creation", "modified_by", "idx"})

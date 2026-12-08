@@ -14,8 +14,11 @@ Rules enforced here, in code:
 - A run is applied by one process at a time (a lease on the run row).
 - Snapshots hold only the managed fields plus name and `modified` (approved 2026-12-07).
 
-Not in this step (2.5b): permission writes through Frappe's permission manager, `revise_budget`, DocType creation,
-deletes and undo. A plan containing any of them is refused before the first write.
+Step 2.5b: permission rows are written only through Frappe's permission manager and submitted-budget changes only
+through `revise_budget` (both in `keel_erpnext.writes`; each reads state first, so an interrupted one is resumed by
+calling it again). A DocType create is a plain insert; it is DDL, so the log is the only record and undo refuses it.
+Updates to Workflow child tables keep the columns Keel does not manage. Still refused before the first write:
+deletes, DocType updates that touch `fields`, and any `via` other than revise_budget. Undo is `keel_config.undo`.
 """
 
 from __future__ import annotations
@@ -40,12 +43,20 @@ from keel_erpnext import (
     mismatched_fields,
 )
 from keel_erpnext.reader import ErpReader
+from keel_erpnext.rules import REVISE_BUDGET
+from keel_erpnext.writes import (
+    CHILD_IDENTITY,
+    NeedsHuman,
+    keep_unmanaged_child_columns,
+    revise_budget,
+    write_permission,
+)
 from keel_spec import requirements_hash
 from keel_spec.hashing import sha256
 from keel_spec.models import Spec
 
 LEASE = dt.timedelta(minutes=10)
-NOT_YET = ("Custom DocPerm", "DocType")  # 2.5b
+PERMISSION = "Custom DocPerm"
 
 
 class ApplyError(Exception):
@@ -180,6 +191,8 @@ def apply_run(
             return RunStatus.APPLIED
         if run.status is RunStatus.NEEDS_HUMAN:
             raise RunNotResumable(f"run {run_id} needs a human: {run.reason}")
+        if run.status in (RunStatus.UNDOING, RunStatus.UNDONE):
+            raise RunNotResumable(f"run {run_id} is {run.status.value}; plan again to re-apply")
         if client.target.site != run.site:
             raise ApplyError(f"run {run_id} is for {run.site}, not {client.target.site}")
         rh = requirements_hash(spec)
@@ -187,30 +200,31 @@ def apply_run(
             raise RequirementsChanged("the spec's requirements changed since this run was planned; plan again")
         if not is_approved(s, rh):
             raise NotApproved(f"requirements hash {rh} has no approval; run `python -m keel_config approve` first")
-        later = s.scalars(
-            sa.select(Operation.keel_id).where(
-                Operation.run_id == run_id,
-                sa.or_(Operation.doctype.in_(NOT_YET), Operation.via.is_not(None), Operation.action == "delete"),
-            )
-        ).all()
-        if later:
+        refused = [
+            op.keel_id
+            for op in s.scalars(sa.select(Operation).where(Operation.run_id == run_id))
+            if op.action not in ("create", "update")
+            or op.via not in (None, REVISE_BUDGET)
+            or (op.doctype == "DocType" and op.action == "update" and "fields" in op.desired)
+        ]
+        if refused:
             raise UnsupportedOperation(
-                "this build cannot apply permissions, revise_budget, DocType creation or deletes yet (step 2.5b): "
-                + ", ".join(sorted(later)[:10])
+                "this build does not apply deletes, DocType field changes or unknown methods: "
+                + ", ".join(sorted(refused)[:10])
             )
-    _claim(sessions, run_id, owner, now)
+    claim_lease(sessions, run_id, owner, now)
     reader = ErpReader(client)
     try:
         with sessions() as s:
             ids = s.scalars(sa.select(Operation.id).where(Operation.run_id == run_id).order_by(Operation.step)).all()
         for op_id in ids:
-            _renew(sessions, run_id, owner, now)
+            renew_lease(sessions, run_id, owner, now)
             if not _apply_one(sessions, op_id, run_id, client, reader, after_write):
                 return RunStatus.NEEDS_HUMAN
-        _set_run(sessions, run_id, RunStatus.APPLIED, "")
+        set_run_status(sessions, run_id, RunStatus.APPLIED, "")
         return RunStatus.APPLIED
     finally:
-        _release(sessions, run_id, owner)
+        release_lease(sessions, run_id, owner)
 
 
 def _apply_one(
@@ -229,7 +243,8 @@ def _apply_one(
         return True
     if op.state is not OpState.PLANNED and op.state is not OpState.APPLYING:
         return _fail(sessions, op, run_id, f"operation is {op.state.value}")
-    if op.state is OpState.APPLYING:
+    resuming = op.state is OpState.APPLYING
+    if resuming and not _is_procedure(op):
         decision = _resolve(op, client, reader)
         if isinstance(decision, dict):
             _mark_applied(sessions, op, run_id, decision, recovered=True)
@@ -241,23 +256,47 @@ def _apply_one(
         row.state = OpState.APPLYING
         row.attempts += 1
     try:
-        if op.action == "create":
-            if names := reader.find(op.doctype, op.natural_key):
-                return _fail(sessions, op, run_id, f"conflict: {op.doctype} {names[0]!r} appeared since the plan")
-            stored = client.insert(op.doctype, op.desired)
-        else:
-            assert op.erp_name is not None and op.expected_modified is not None
-            stored = client.update(op.doctype, op.erp_name, op.desired, expected_modified=op.expected_modified)
+        stored = _write(op, client, reader, resuming=resuming)
     except (Transport, ServerError) as e:
         raise OutcomeUnknown(f"{op.keel_id}: {e}") from None
     except (Conflict, AlreadyExists) as e:
         return _fail(sessions, op, run_id, f"conflict: {e}")
+    except NeedsHuman as e:
+        return _fail(sessions, op, run_id, str(e))
     except ErpError as e:
         return _fail(sessions, op, run_id, f"{type(e).__name__}: {e}")
+    if stored is None:
+        return _fail(sessions, op, run_id, f"conflict: {op.doctype} matching the natural key appeared since the plan")
     if after_write is not None:
         after_write(op.keel_id)
     _mark_applied(sessions, op, run_id, stored, recovered=False)
     return True
+
+
+def _is_procedure(op: Operation) -> bool:
+    """Writes that read state first and are resumed by calling them again (keel_erpnext.writes)."""
+    return op.doctype == PERMISSION or op.via == REVISE_BUDGET
+
+
+def _write(op: Operation, client: ErpClient, reader: ErpReader, *, resuming: bool) -> dict[str, Any] | None:
+    """Make one operation's write; the stored record as read back, or None if a create found a record already."""
+    if op.doctype == PERMISSION:
+        flags = {k: v for k, v in op.desired.items() if k not in op.natural_key}
+        expected = None if resuming else (op.erp_name, op.expected_modified)
+        planned = {k: v for k, v in (op.before or {}).items() if k in flags}
+        return write_permission(client, reader, op.natural_key, flags, expected=expected, expected_flags=planned)
+    if op.via == REVISE_BUDGET:
+        assert op.erp_name is not None and op.expected_modified is not None
+        return revise_budget(client, op.erp_name, op.desired, expected_modified=op.expected_modified, resuming=resuming)
+    if op.action == "create":
+        if reader.find(op.doctype, op.natural_key):
+            return None
+        return client.insert(op.doctype, op.desired)
+    assert op.erp_name is not None and op.expected_modified is not None
+    changes = op.desired
+    if any(doctype == op.doctype for doctype, _ in CHILD_IDENTITY):
+        changes = keep_unmanaged_child_columns(op.doctype, op.desired, client.get_doc(op.doctype, op.erp_name))
+    return client.update(op.doctype, op.erp_name, changes, expected_modified=op.expected_modified)
 
 
 def _resolve(op: Operation, client: ErpClient, reader: ErpReader) -> dict[str, Any] | str | None:
@@ -306,18 +345,24 @@ def _fail(sessions: sessionmaker[Session], op: Operation, run_id: uuid.UUID, rea
         row = s.get_one(Operation, op.id)
         row.state = OpState.FAILED
         row.error = reason[:2000]
-    _set_run(sessions, run_id, RunStatus.NEEDS_HUMAN, f"step {op.step} {op.keel_id}: {reason}"[:2000])
+    set_run_status(sessions, run_id, RunStatus.NEEDS_HUMAN, f"step {op.step} {op.keel_id}: {reason}"[:2000])
     return False
 
 
-def _set_run(sessions: sessionmaker[Session], run_id: uuid.UUID, status: RunStatus, reason: str) -> None:
+def set_run_status(sessions: sessionmaker[Session], run_id: uuid.UUID, status: RunStatus, reason: str) -> None:
     with sessions.begin() as s:
         run = s.get_one(Run, run_id)
         run.status = status
         run.reason = reason
 
 
-def _claim(sessions: sessionmaker[Session], run_id: uuid.UUID, owner: str, now: Callable[[], dt.datetime]) -> None:
+def claim_lease(
+    sessions: sessionmaker[Session],
+    run_id: uuid.UUID,
+    owner: str,
+    now: Callable[[], dt.datetime],
+    status: RunStatus = RunStatus.APPLYING,
+) -> None:
     t = now()
     with sessions.begin() as s:
         result = s.execute(
@@ -326,13 +371,13 @@ def _claim(sessions: sessionmaker[Session], run_id: uuid.UUID, owner: str, now: 
                 Run.id == run_id,
                 sa.or_(Run.lease_until.is_(None), Run.lease_until < t, Run.lease_owner == owner),
             )
-            .values(lease_owner=owner, lease_until=t + LEASE, status=RunStatus.APPLYING)
+            .values(lease_owner=owner, lease_until=t + LEASE, status=status)
         )
         if cast(sa.CursorResult[Any], result).rowcount != 1:
             raise RunBusy(f"run {run_id} is being applied by another process")
 
 
-def _renew(sessions: sessionmaker[Session], run_id: uuid.UUID, owner: str, now: Callable[[], dt.datetime]) -> None:
+def renew_lease(sessions: sessionmaker[Session], run_id: uuid.UUID, owner: str, now: Callable[[], dt.datetime]) -> None:
     with sessions.begin() as s:
         result = s.execute(
             sa.update(Run).where(Run.id == run_id, Run.lease_owner == owner).values(lease_until=now() + LEASE)
@@ -341,7 +386,7 @@ def _renew(sessions: sessionmaker[Session], run_id: uuid.UUID, owner: str, now: 
             raise RunBusy(f"run {run_id}: lease lost")
 
 
-def _release(sessions: sessionmaker[Session], run_id: uuid.UUID, owner: str) -> None:
+def release_lease(sessions: sessionmaker[Session], run_id: uuid.UUID, owner: str) -> None:
     with sessions.begin() as s:
         mine = sa.update(Run).where(Run.id == run_id, Run.lease_owner == owner)
         s.execute(mine.values(lease_owner=None, lease_until=None))

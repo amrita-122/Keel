@@ -96,3 +96,30 @@ def test_approve_records_only_after_typed_confirmation(
     with sessions() as s:
         (a,) = s.scalars(sa.select(Approval)).all()
     assert a.client == "example-village" and a.requirements_hash.startswith("sha256:")
+
+
+def test_undo_does_nothing_without_typed_confirmation(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sqlalchemy as sa
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from keel_config.db import Run, RunStatus, upgrade
+
+    engine = sa.create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    upgrade(engine)
+    sessions = sessionmaker(engine, expire_on_commit=False)
+    with sessions.begin() as s:
+        run = Run(site="scratch-test.localhost", client="c", spec_version=1, requirements_hash="sha256:x",
+                  plan_hash="sha256:y", status=RunStatus.APPLIED)  # fmt: skip
+        s.add(run)
+        s.flush()
+        run_id = run.id
+    monkeypatch.setattr(cli, "_sessions", lambda: sessions)
+
+    def no_erp(_target: object) -> object:
+        raise AssertionError("ERPNext must not be contacted")
+
+    monkeypatch.setattr(cli, "_client", no_erp)
+    assert cli.main(["undo", str(run_id)], ask=lambda _p: "yes") == 1
+    with sessions() as s:
+        assert s.get_one(Run, run_id).status is RunStatus.APPLIED
