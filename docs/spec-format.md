@@ -32,7 +32,7 @@ with every validation error and where it is.
 ## requirements
 | Block | Fields | Rules |
 |---|---|---|
-| `organization` | `name`, `abbreviation` (A–Z, 0–9, up to 10), `country`, `currency` (ISO code, e.g. `CAD`) | |
+| `organization` | `name`, `abbreviation` (A–Z, 0–9, up to 10), `country`, `currency` (ISO code, e.g. `CAD`), `timezone` (IANA name such as `America/Toronto`, optional) | `timezone` is needed only to build an empty site |
 | `fiscal_years` | `id`, `start`, `end` | `end` after `start`; at least one |
 | `accounts` | `id`, `number`, `name`, `root_type` (`asset` / `liability` / `equity` / `income` / `expense`), `is_group` (default false), `parent` (id of a group account, optional) | Numbers unique. A parent must be a group with the same root type |
 | `departments` | `id`, `code`, `name` | Codes unique |
@@ -60,12 +60,18 @@ they need an answer (usually a spec change) before any apply:
   roles included). List every purchasing document each role needs.
 - **Approval rules: purchase orders only** in Phase 2; rules for other documents are blocked as `not_mapped_yet`.
   Requesters are the roles that may `create` purchase orders. A tier approves amounts up to and including `up_to`;
-  `amount_includes_tax: true` compares `grand_total`, `false` compares `net_total` (not yet proven by a scenario).
+  `amount_includes_tax: true` compares `grand_total` (P09), `false` compares `net_total` (proven on a new site,
+  `tests/integration/test_empty_site_build.py`).
   Reject has the same amount limits as Approve. Self-approval is always allowed on "Submit for Approval".
 - **Reported, not blocking:** `approver_scope: own_department` (needs User Permissions, ADR 0008), an approver
   role without read, write and submit on Purchase Order, and that users also need a role for supporting records
   (Item, Supplier...).
 - **Protected roles** are never given a permission they do not already have; a plan that would is blocked.
+- **Empty sites** ([ADR 0012](adr/0012-empty-site-setup-plan.md)). On a site where ERPNext's setup has not run, the
+  first plan only runs the setup wizard: company, the "Standard with Numbers" chart, and the earliest fiscal year.
+  After applying it, plan again for the rest. Without `organization.timezone` that first plan is blocked. Account
+  numbers that already exist in the chart are matched by number, not created: the plan updates their name and parent
+  (follows from the natural key; not yet exercised on a site).
 
 ## provenance
 Every requirement id needs an entry, and every entry needs a requirement id:

@@ -22,6 +22,7 @@ Proposals wait in [../pending-decisions.md](../pending-decisions.md).
 | [0009](0009-phase-2-dependencies-and-spec-format.md) | Phase 2 dependencies: YAML specs (safe_load), Alembic, pydantic-settings | none |
 | [0010](0010-phase-2-apply-approval-and-operations-log.md) | Phase 2 apply: approval record, managed-field snapshots, test databases | none |
 | [0011](0011-phase-2-permission-writes-revise-and-undo.md) | Permission manager only (add/update, remove for undo), revise_budget, undo rules | none |
+| [0012](0012-empty-site-setup-plan.md) | Empty-site build: setup-wizard plan first (rule R5); optional `organization.timezone` | none |
 
 ## Approved on 2026-11-24, no ADR written yet
 Amrita approved these decisions (D-06, D-08; D-05 is now [ADR 0008](0008-user-permissions-read-only.md)). Each gets an ADR before the stage it affects starts. Until then,

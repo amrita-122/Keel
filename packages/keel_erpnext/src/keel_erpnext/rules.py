@@ -8,6 +8,9 @@
   D-14; allow-on-submit fields read from scratch DocType metadata 2026-12-07). Not a refusal: the item is marked.
 - R4 a protected role is never granted or widened (brief §6 escalation rules): no permission flag of a protected
   role may go from 0 to 1.
+- R5 an empty site (System Settings `setup_complete = 0`) is set up first, through the setup wizard, and nothing
+  else is planned until that is applied (`check_setup`). Plans made against an empty site are wrong for everything
+  the wizard creates (the first fiscal year, the chart of accounts, the root cost centres), so they are not made.
 
 "Put the fund on PO item rows" (stage-1 row 4) concerns how documents are created, not configuration: it belongs to
 the scenario builder (stage 3), not to a config plan.
@@ -34,6 +37,8 @@ BUDGET_ALLOW_ON_SUBMIT = frozenset(
     }
 )
 REVISE_BUDGET = "erpnext.accounts.doctype.budget.budget.revise_budget"
+SETUP_WIZARD = "frappe.desk.page.setup_wizard.setup_wizard.setup_complete"
+SYSTEM_SETTINGS = "System Settings"
 
 
 class Change(Protocol):
@@ -55,6 +60,47 @@ class Change(Protocol):
 
 class CountReader(Protocol):
     def count(self, doctype: str, filters: Mapping[str, JsonValue]) -> int: ...
+
+
+class DocReader(Protocol):
+    def get(self, doctype: str, name: str) -> Mapping[str, Any]: ...
+
+
+def setup_complete(reader: DocReader) -> bool:
+    return bool(int(reader.get(SYSTEM_SETTINGS, SYSTEM_SETTINGS).get("setup_complete") or 0))
+
+
+@dataclass(frozen=True)
+class Setup:
+    """R5 outcome for an empty site: the plan is the Company create alone, made through the setup wizard."""
+
+    keel_id: str
+    desired: Mapping[str, JsonValue]
+    note: Unsupported
+
+
+def check_setup(
+    changes: Sequence[Change], reader: DocReader, *, setup: Mapping[str, JsonValue] | None, gap: str
+) -> Setup | Unsupported | None:
+    """R5. None when the site is set up (or the plan creates no Company, so it is not an empty-site build);
+    a blocking Unsupported when the site is empty and the spec lacks what the wizard needs."""
+    company = [c for c in changes if c.doctype == "Company" and c.action == "create"]
+    if not company or setup_complete(reader):
+        return None
+    if setup is None or len(company) != 1:
+        reason = gap or "an empty site can be set up for one company only"
+        return Unsupported("organization", "spec_gap", reason, "stage1-findings row 8 (P08)")
+    return Setup(
+        keel_id=company[0].keel_id,
+        desired=dict(setup),
+        note=Unsupported(
+            "organization",
+            "reported",
+            "the site is empty: this plan only runs ERPNext's setup wizard (company, chart of accounts, first fiscal "
+            "year). Apply it, then plan again for the rest of the spec",
+            "stage1-findings row 8 (P08); plan rule R5",
+        ),
+    )
 
 
 @dataclass(frozen=True)

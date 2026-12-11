@@ -14,6 +14,8 @@ Permissions (Frappe 16.55.1 source, read 2026-12-07):
 - A raw insert of one Custom DocPerm would remove every other role's access (`model/meta.py:637-650`); ErpClient
   refuses every raw Custom DocPerm write (NEVER_WRITTEN).
 
+Empty sites: `setup_site` runs the setup wizard once and reads back what it made (plan rule R5, stage-1 row 8).
+
 Budgets: `revise_budget(budget_name)` cancels a submitted Budget and inserts a draft copy with `revision_of` in one
 request (`budget.py:879-890`), so Frappe commits both or neither. Keel then sets the changed fields on the draft and
 submits it, each with compare-and-set.
@@ -21,6 +23,7 @@ submits it, each with compare-and-set.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from typing import Any, cast
 
@@ -30,7 +33,7 @@ from keel_erpnext.client import ErpClient, Precondition, mismatched_fields
 from keel_erpnext.errors import Conflict, ReadBackMismatch
 from keel_erpnext.mapping import PERM_FLAGS
 from keel_erpnext.reader import CUSTOM_DOCPERM, STANDARD_PREFIX, ErpReader
-from keel_erpnext.rules import REVISE_BUDGET
+from keel_erpnext.rules import REVISE_BUDGET, SETUP_WIZARD, SYSTEM_SETTINGS, setup_complete
 
 PERMISSION_ADD = "frappe.core.page.permission_manager.permission_manager.add"
 PERMISSION_UPDATE = "frappe.core.page.permission_manager.permission_manager.update"
@@ -189,6 +192,61 @@ def revise_budget(
     if bad := sorted(mismatched_fields(desired, new)):
         raise ReadBackMismatch(f"Budget {new_name!r} does not hold the requested values after revise", fields=bad)
     return new
+
+
+# ---------------------------------------------------------------- empty-site setup
+
+_SETUP_READ_BACK: dict[str, tuple[str, str]] = {
+    "company_name": ("Company", "company_name"),
+    "company_abbr": ("Company", "abbr"),
+    "currency": ("Company", "default_currency"),
+    "country": ("Company", "country"),
+    "chart_of_accounts": ("Company", "chart_of_accounts"),
+    "timezone": (SYSTEM_SETTINGS, "time_zone"),
+    "fy_start_date": ("Fiscal Year", "year_start_date"),
+    "fy_end_date": ("Fiscal Year", "year_end_date"),
+}
+"""Wizard answer → where it is stored. `language`, `enable_telemetry` and `setup_demo` are not read back."""
+
+
+def setup_site(
+    client: ErpClient, reader: ErpReader, args: Mapping[str, JsonValue], *, resuming: bool
+) -> dict[str, Any]:
+    """Run ERPNext's setup wizard on an empty site (plan rule R5), then read back what it made.
+
+    The wizard takes no `modified`; its precondition is `setup_complete = 0`, read just before the call (a race window
+    of one round trip, as for deletes). Frappe itself returns "ok" without doing anything when setup is already
+    complete or another wizard call holds its lock (`setup_wizard.py:59-74`), so "ok" is never taken as proof: the
+    Company, its fiscal year and System Settings are read back. Resuming after an unknown outcome, a completed setup
+    whose Company holds the requested values counts as done. Returns the Company with the read-back answers."""
+    if setup_complete(reader):
+        if not resuming:
+            raise Conflict("the site was set up since the plan (System Settings setup_complete is 1)")
+        return _read_back_setup(client, reader, args)
+    reply = client.call_write(SETUP_WIZARD, {"args": json.dumps(dict(args))}, precondition=None)
+    if reply != {"status": "ok"}:
+        raise ReadBackMismatch(f"the setup wizard replied {reply!r}, not ok", fields=[])
+    if not setup_complete(reader):
+        raise ReadBackMismatch("the setup wizard replied ok but setup_complete is still 0", fields=["setup_complete"])
+    return _read_back_setup(client, reader, args)
+
+
+def _read_back_setup(client: ErpClient, reader: ErpReader, args: Mapping[str, JsonValue]) -> dict[str, Any]:
+    names = reader.find("Company", {"company_name": args["company_name"]})
+    if len(names) != 1:
+        raise NeedsHuman(f"setup is complete but {len(names)} companies are named {args['company_name']!r}")
+    company = client.get_doc("Company", names[0])
+    fy_key: dict[str, JsonValue] = {"year_start_date": args["fy_start_date"], "year_end_date": args["fy_end_date"]}
+    fys = reader.find("Fiscal Year", fy_key)
+    sources: dict[str, Mapping[str, Any]] = {
+        "Company": company,
+        SYSTEM_SETTINGS: reader.get(SYSTEM_SETTINGS, SYSTEM_SETTINGS),
+        "Fiscal Year": client.get_doc("Fiscal Year", fys[0]) if len(fys) == 1 else {},
+    }
+    stored = {key: sources[doctype].get(field) for key, (doctype, field) in _SETUP_READ_BACK.items()}
+    if bad := sorted(k for k in _SETUP_READ_BACK if str(stored[k]) != str(args.get(k))):
+        raise NeedsHuman(f"after setup the site does not hold the requested values: {', '.join(bad)}")
+    return {**stored, "name": company["name"], "modified": company.get("modified")}
 
 
 # ---------------------------------------------------------------- child tables

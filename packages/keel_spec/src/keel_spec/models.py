@@ -18,6 +18,7 @@ from collections.abc import Hashable, Iterable, Sequence
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Literal, Protocol
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, JsonValue, model_validator
 
@@ -46,11 +47,23 @@ class _Model(BaseModel):
 # ---------------------------------------------------------------- requirements
 
 
+def _iana_zone(value: str | None) -> str | None:
+    if value is None:
+        return None
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ValueError(f"{value!r} is not an IANA time zone name (e.g. America/Toronto)") from None
+    return value
+
+
 class Organization(_Model):
     name: NonEmpty
     abbreviation: Annotated[str, Field(pattern=r"^[A-Z0-9]{1,10}$")]
     country: NonEmpty
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
+    timezone: Annotated[str | None, AfterValidator(_iana_zone)] = None
+    """IANA name. Needed only to set up an empty site (ERPNext's setup wizard requires it); optional otherwise."""
 
 
 class FiscalYear(_Model):

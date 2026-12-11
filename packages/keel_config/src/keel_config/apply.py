@@ -17,6 +17,8 @@ Rules enforced here, in code:
 Step 2.5b: permission rows are written only through Frappe's permission manager and submitted-budget changes only
 through `revise_budget` (both in `keel_erpnext.writes`; each reads state first, so an interrupted one is resumed by
 calling it again). A DocType create is a plain insert; it is DDL, so the log is the only record and undo refuses it.
+Step 2.6: an empty site's Company is created by the setup wizard (`setup_site`, plan rule R5); undo refuses it, and a
+plain Company insert on a site whose setup is not complete is refused.
 Updates to Workflow child tables keep the columns Keel does not manage. Still refused before the first write:
 deletes, DocType updates that touch `fields`, and any `via` other than revise_budget. Undo is `keel_config.undo`.
 """
@@ -43,12 +45,13 @@ from keel_erpnext import (
     mismatched_fields,
 )
 from keel_erpnext.reader import ErpReader
-from keel_erpnext.rules import REVISE_BUDGET
+from keel_erpnext.rules import REVISE_BUDGET, SETUP_WIZARD, setup_complete
 from keel_erpnext.writes import (
     CHILD_IDENTITY,
     NeedsHuman,
     keep_unmanaged_child_columns,
     revise_budget,
+    setup_site,
     write_permission,
 )
 from keel_spec import requirements_hash
@@ -204,7 +207,8 @@ def apply_run(
             op.keel_id
             for op in s.scalars(sa.select(Operation).where(Operation.run_id == run_id))
             if op.action not in ("create", "update")
-            or op.via not in (None, REVISE_BUDGET)
+            or op.via not in (None, REVISE_BUDGET, SETUP_WIZARD)
+            or (op.via == SETUP_WIZARD and (op.doctype, op.action) != ("Company", "create"))
             or (op.doctype == "DocType" and op.action == "update" and "fields" in op.desired)
         ]
         if refused:
@@ -275,7 +279,7 @@ def _apply_one(
 
 def _is_procedure(op: Operation) -> bool:
     """Writes that read state first and are resumed by calling them again (keel_erpnext.writes)."""
-    return op.doctype == PERMISSION or op.via == REVISE_BUDGET
+    return op.doctype == PERMISSION or op.via in (REVISE_BUDGET, SETUP_WIZARD)
 
 
 def _write(op: Operation, client: ErpClient, reader: ErpReader, *, resuming: bool) -> dict[str, Any] | None:
@@ -288,9 +292,13 @@ def _write(op: Operation, client: ErpClient, reader: ErpReader, *, resuming: boo
     if op.via == REVISE_BUDGET:
         assert op.erp_name is not None and op.expected_modified is not None
         return revise_budget(client, op.erp_name, op.desired, expected_modified=op.expected_modified, resuming=resuming)
+    if op.via == SETUP_WIZARD:
+        return setup_site(client, reader, op.desired, resuming=resuming)
     if op.action == "create":
         if reader.find(op.doctype, op.natural_key):
             return None
+        if op.doctype == "Company" and not setup_complete(reader):
+            raise NeedsHuman("the site's setup is not complete; plan again so the setup wizard runs first (rule R5)")
         return client.insert(op.doctype, op.desired)
     assert op.erp_name is not None and op.expected_modified is not None
     changes = op.desired

@@ -19,9 +19,8 @@ from pydantic import JsonValue
 from sqlalchemy.orm import Session, sessionmaker
 
 from keel_config.apply import apply_run, approve, save_plan
-from keel_config.db import Operation, OpState, RunStatus, upgrade
+from keel_config.db import Operation, OpState, RunStatus
 from keel_config.plan import compute_plan
-from keel_config.settings import KeelDbSettings
 from keel_config.undo import NotReversible, undo_run
 from keel_erpnext import ErpClient, PasswordAuth, scratch
 from keel_erpnext.mapping import currency_value
@@ -31,24 +30,6 @@ from keel_spec.models import ImplementationObject, Spec
 
 pytestmark = pytest.mark.integration
 TAG = secrets.token_hex(4)
-
-
-@pytest.fixture(scope="module")
-def sessions() -> Iterator[sessionmaker[Session]]:
-    url = KeelDbSettings().url()  # pyright: ignore[reportCallIssue]
-    admin = sa.create_engine(url, isolation_level="AUTOCOMMIT")
-    name = f"keel_it_{TAG}"
-    with admin.connect() as c:
-        c.execute(sa.text(f'CREATE DATABASE "{name}"'))
-    engine = sa.create_engine(url.set(database=name))
-    try:
-        upgrade(engine)
-        yield sessionmaker(engine, expire_on_commit=False)
-    finally:
-        engine.dispose()
-        with admin.connect() as c:
-            c.execute(sa.text(f'DROP DATABASE IF EXISTS "{name}"'))
-        admin.dispose()
 
 
 @pytest.fixture(scope="module")

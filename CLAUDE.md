@@ -40,6 +40,7 @@ React + TS + Vite (functional, not polished). AWS only at stage 10.
 - Read-only diff (scratch only): `uv run python -m keel_config diff <spec.yaml> --site <site>.localhost` (exit 0 match, 3 changes/blocked, 1 error)
 - Integration tests (scratch bench + Keel Postgres up): `uv run pytest -m integration`
 - Apply (scratch only): `uv run python -m keel_config db upgrade`, then `approve <spec>`, `plan <spec> --site <site>`, `apply <run id> --spec <spec>`, `undo <run id>`, `status <run id>`
+- New empty scratch site: `erp/stage1/new_empty_site.sh <site>.localhost` (drops a site of that name first); its first plan is setup only, then plan again (ADR 0012)
 
 ## Layout
 packages/ (keel_spec, keel_config, keel_erpnext, keel_scenarios, keel_mcp_erp,

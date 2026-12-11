@@ -7,6 +7,9 @@ doctype has no custom rows, it matches the standard rows and returns them as `st
 must turn those into custom rows through Frappe's permission manager, which copies every standard row first
 (`permissions.py:695 setup_custom_perms`); a plain insert of one Custom DocPerm would remove every other role's
 access to the doctype.
+
+A doctype that does not exist yet (Fund on an empty site, created by the same plan) has no records: `find` returns no
+match after confirming the DocType itself is missing. Any other NotFound is raised.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from typing import Any, cast
 from pydantic import JsonValue
 
 from keel_erpnext.client import ErpClient
+from keel_erpnext.errors import NotFound
 
 CUSTOM_DOCPERM = "Custom DocPerm"
 STANDARD_PREFIX = "standard:"
@@ -55,8 +59,20 @@ class ErpReader:
 
     def _find(self, doctype: str, natural_key: Mapping[str, JsonValue]) -> list[str]:
         filters = [_filter(key, value) for key, value in sorted(natural_key.items())]
-        rows = self._client.get_list(doctype, fields=("name",), filters=filters)
+        try:
+            rows = self._client.get_list(doctype, fields=("name",), filters=filters)
+        except NotFound:
+            if self._doctype_exists(doctype):
+                raise
+            return []  # a doctype the plan creates first (Fund on an empty site) has no records yet
         return [str(r["name"]) for r in rows]
+
+    def _doctype_exists(self, doctype: str) -> bool:
+        try:
+            self._client.get_doc("DocType", doctype)
+        except NotFound:
+            return False
+        return True
 
 
 def _filter(key: str, value: JsonValue) -> list[Any]:

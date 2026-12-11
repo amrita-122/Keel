@@ -7,13 +7,18 @@ stage-1 probes use). It is held in a SecretStr, never printed, never written to 
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Iterator
 from pathlib import Path
 
 import httpx
 import pytest
+import sqlalchemy as sa
 from pydantic import SecretStr
+from sqlalchemy.orm import Session, sessionmaker
 
+from keel_config.db import upgrade
+from keel_config.settings import KeelDbSettings
 from keel_erpnext import ErpClient, PasswordAuth, scratch
 
 REPO = Path(__file__).resolve().parents[2]
@@ -39,3 +44,23 @@ def erp() -> Iterator[ErpClient]:
         pytest.fail(f"scratch bench not reachable ({type(e).__name__}); start it with compose/bench.sh scratch up -d")
     with ErpClient(target, PasswordAuth("Administrator", _scratch_password())) as client:
         yield client
+
+
+@pytest.fixture(scope="module")
+def sessions() -> Iterator[sessionmaker[Session]]:
+    """A throwaway database `keel_it_<hex>` on Keel Postgres, migrated with Alembic and dropped afterwards, so Keel's
+    own data is never touched."""
+    url = KeelDbSettings().url()  # pyright: ignore[reportCallIssue]
+    admin = sa.create_engine(url, isolation_level="AUTOCOMMIT")
+    name = f"keel_it_{secrets.token_hex(4)}"
+    with admin.connect() as c:
+        c.execute(sa.text(f'CREATE DATABASE "{name}"'))
+    engine = sa.create_engine(url.set(database=name))
+    try:
+        upgrade(engine)
+        yield sessionmaker(engine, expire_on_commit=False)
+    finally:
+        engine.dispose()
+        with admin.connect() as c:
+            c.execute(sa.text(f'DROP DATABASE IF EXISTS "{name}"'))
+        admin.dispose()

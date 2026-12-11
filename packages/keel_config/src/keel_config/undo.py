@@ -42,7 +42,7 @@ from keel_config.db import IdMap, Operation, OpState, Run, RunStatus, utcnow
 from keel_erpnext import Conflict, ErpClient, ErpError, NotFound, ServerError, Transport, mismatched_fields
 from keel_erpnext.mapping import PERM_FLAGS
 from keel_erpnext.reader import ErpReader
-from keel_erpnext.rules import REVISE_BUDGET
+from keel_erpnext.rules import REVISE_BUDGET, SETUP_WIZARD
 from keel_erpnext.writes import (
     NeedsHuman,
     keep_unmanaged_child_columns,
@@ -65,6 +65,8 @@ def irreversible(op: Operation, reader: ErpReader) -> str | None:
         return "it created a submitted document; Keel never deletes posted documents"
     if op.via == REVISE_BUDGET:
         return "revise_budget cancelled the old budget; a cancelled budget cannot be restored"
+    if op.via == SETUP_WIZARD:
+        return "the setup wizard set up the site (company, chart, fiscal year); drop the scratch site instead"
     if op.action == "update" and op.before is None:
         return "no before-state was recorded"
     if op.doctype == "Workflow" and op.action == "update" and "states" in op.desired and op.before is not None:

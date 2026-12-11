@@ -26,6 +26,7 @@ class FakeErp:
         """method → hook run on the next request of that method (raise to simulate a transport error)."""
         self.lose_response: set[str] = set()
         """methods whose next write is applied but whose response is lost (raises after the write)."""
+        self.wizard_noop = False
 
     def tick(self) -> str:
         self.counter += 1
@@ -124,7 +125,29 @@ class FakeErp:
                                  "modified": self.tick()}  # fmt: skip
             self.writes.append(("METHOD", short, new_name))
             return self._maybe_lose("METHOD", {"message": new_name})
+        if short == "setup_complete":
+            return self._setup(json.loads(args["args"]))
         return httpx.Response(403, json={"exc_type": "PermissionError"})
+
+    def empty_site(self) -> None:
+        """A new site before the setup wizard: System Settings with setup_complete 0, no Company."""
+        self.add("System Settings", "System Settings", setup_complete=0, time_zone=None)
+
+    def _setup(self, a: dict[str, Any]) -> httpx.Response:
+        """setup_complete as read in Frappe 16.55.1 / ERPNext 16.53.0: "ok" and nothing done when already complete
+        (or when `wizard_noop` simulates another call holding the lock); else System Settings, the Fiscal Year and the
+        Company (chart and cost centres are not modelled)."""
+        settings = self.docs["System Settings"]["System Settings"]
+        if settings["setup_complete"] or self.wizard_noop:
+            return httpx.Response(200, json={"message": {"status": "ok"}})
+        settings.update(setup_complete=1, time_zone=a["timezone"], modified=self.tick())
+        start, end = a["fy_start_date"], a["fy_end_date"]
+        self.add("Fiscal Year", start[:4], year=start[:4], year_start_date=start, year_end_date=end)
+        company = {"company_name": a["company_name"], "abbr": a["company_abbr"], "default_currency": a["currency"],
+                   "country": a["country"], "chart_of_accounts": a["chart_of_accounts"]}  # fmt: skip
+        self.add("Company", a["company_name"], **company)
+        self.writes.append(("METHOD", "setup_complete", a["company_name"]))
+        return self._maybe_lose("METHOD", {"message": {"status": "ok"}})
 
     def _perm_row(self, fields: dict[str, Any]) -> None:
         perms = self.docs["Custom DocPerm"]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 from test_client import Fake, client  # pyright: ignore[reportImplicitRelativeImport]
 
 from keel_erpnext.reader import ErpReader
@@ -61,3 +62,28 @@ def test_count_uses_in_filter_for_lists() -> None:
     with client(fake) as c:
         assert ErpReader(c).count("Purchase Order", {"workflow_state": ["Review", "Hold"]}) == 2
     assert json.loads(seen[0]) == [["workflow_state", "in", ["Review", "Hold"]]]
+
+
+def test_find_on_a_doctype_that_does_not_exist_yet_is_no_match() -> None:
+    import httpx
+    from pydantic import SecretStr
+
+    from keel_erpnext import ErpClient, NotFound, PasswordAuth, scratch
+    from keel_erpnext.reader import ErpReader
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        path = req.url.path
+        if path == "/api/method/login":
+            return httpx.Response(200, json={"message": "Logged In"})
+        if path in ("/api/resource/Fund", "/api/resource/DocType/Fund", "/api/resource/Typo"):
+            return httpx.Response(404, json={"exc_type": "DoesNotExistError"})
+        if path == "/api/resource/DocType/Typo":
+            return httpx.Response(200, json={"data": {"name": "Typo"}})  # exists, so its 404 is a real error
+        return httpx.Response(500)
+
+    client = ErpClient(scratch("unit.localhost"), PasswordAuth("Administrator", SecretStr("x")),
+                       transport=httpx.MockTransport(handler), sleep=lambda _s: None)  # fmt: skip
+    reader = ErpReader(client)
+    assert reader.find("Fund", {"fund_name": "General Fund"}) == []
+    with pytest.raises(NotFound):
+        reader.find("Typo", {"name": "x"})

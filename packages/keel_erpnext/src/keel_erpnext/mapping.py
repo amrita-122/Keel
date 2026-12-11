@@ -139,6 +139,42 @@ class Mapping:
     unsupported: tuple[Unsupported, ...]
     protected_roles: frozenset[str] = frozenset()
     """ERPNext names of protected roles, for plan rule R4."""
+    setup: dict[str, JsonValue] | None = None
+    """The setup wizard's answers, used only when the site is empty (`setup_complete = 0`). None if the spec lacks
+    something the wizard needs; `setup_gap` then says what."""
+    setup_gap: str = ""
+
+
+SETUP_LANGUAGE = "English"
+"""Claude's choice: the spec has no language; every Keel client so far is English-speaking."""
+
+
+def setup_args(req: Requirements) -> tuple[dict[str, JsonValue] | None, str]:
+    """Answers for `frappe.desk.page.setup_wizard.setup_wizard.setup_complete` (stage-1 row 8, P08), or a reason.
+
+    Read in the scratch bench's source (Frappe 16.55.1, ERPNext 16.53.0) on 2026-12-07:
+    - no `email` → `create_or_update_user` returns at once: no User is created (`setup_wizard.py:316-319`);
+    - `timezone` is written to System Settings, whose `time_zone` is mandatory, so the wizard needs it;
+    - the wizard creates the Company with the chosen chart, its root and "Main" cost centres, and one Fiscal Year
+      named "<start year>" or "<start year>-<start year + 1>" (`install_fixtures.get_fy_details`).
+    The fiscal year given to the wizard is the spec's earliest; the others are created by the normal plan."""
+    org = req.organization
+    if org.timezone is None:
+        return None, "organization.timezone is needed to set up an empty site (the setup wizard requires it)"
+    fy = min(req.fiscal_years, key=lambda f: (f.start, f.id))
+    return {
+        "language": SETUP_LANGUAGE,
+        "country": org.country,
+        "timezone": org.timezone,
+        "currency": org.currency,
+        "company_name": org.name,
+        "company_abbr": org.abbreviation,
+        "chart_of_accounts": CHART,
+        "fy_start_date": fy.start.isoformat(),
+        "fy_end_date": fy.end.isoformat(),
+        "enable_telemetry": 0,
+        "setup_demo": 0,
+    }, ""
 
 
 def account_name(number: str, name: str, abbr: str) -> str:
@@ -151,7 +187,8 @@ def cost_center_name(name: str, abbr: str) -> str:
 
 def fiscal_year_name(start_year: int, end_year: int) -> str:
     """ERPNext names a fiscal year by its `year` field. Keel uses "2026" for a calendar year and "2026-2027" for a
-    year that spans two (the "2026-2027" form is a Keel convention, not observed on ERPNext)."""
+    year that spans two; the setup wizard names its fiscal year the same way (`install_fixtures.get_fy_details`, read
+    2026-12-07), but other naming of a spanning year is not observed on ERPNext."""
     return str(start_year) if start_year == end_year else f"{start_year}-{end_year}"
 
 
@@ -350,7 +387,14 @@ def map_requirements(req: Requirements) -> Mapping:
                 )
             )
     protected = frozenset(r.name for r in roles if r.protected)
-    return Mapping(objects=tuple(objects), unsupported=tuple(unsupported), protected_roles=protected)
+    setup, gap = setup_args(req)
+    return Mapping(
+        objects=tuple(objects),
+        unsupported=tuple(unsupported),
+        protected_roles=protected,
+        setup=setup,
+        setup_gap=gap,
+    )
 
 
 def _short_id(prefix: str, rest: str) -> str:
@@ -423,8 +467,8 @@ def _transition(
 def _workflow(rule: ApprovalRule, roles: dict[str, Role]) -> tuple[list[Obj], list[Unsupported]]:
     """Purchase-order approval rule → Workflow State and Action records and one Workflow.
 
-    - Amount: `grand_total` (with tax) or `net_total` (without), both Currency fields of Purchase Order. Conditions on
-      `grand_total` route correctly (stage-1 row 9, P09); `net_total` routing is not yet proven by a scenario.
+    - Amount: `grand_total` (with tax) or `net_total` (without), both Currency fields of Purchase Order. Both route
+      correctly: `grand_total` in stage-1 row 9 (P09), `net_total` in tests/integration/test_empty_site_build.py.
     - Tier i covers amounts up to and including its `up_to`. With `higher_tier_may_approve` a role may approve any
       amount up to its tier's limit; without it, only amounts above the previous tier's limit.
     - One transition per approver role (no native multi-approver transitions, row 9). Reject uses the same condition

@@ -28,7 +28,7 @@ from pydantic import JsonValue
 from keel_erpnext import mismatched_fields
 from keel_erpnext.mapping import Unsupported
 from keel_erpnext.reader import ErpReader
-from keel_erpnext.rules import check_plan
+from keel_erpnext.rules import SETUP_WIZARD, check_plan, check_setup
 from keel_spec import plan_hash
 from keel_spec.models import ImplementationObject, Spec
 
@@ -151,13 +151,25 @@ def compute_plan(
     requirements_hash: str,
     unsupported: Sequence[Unsupported] = (),
     protected_roles: frozenset[str] = frozenset(),
+    setup: Mapping[str, JsonValue] | None = None,
+    setup_gap: str = "",
 ) -> Plan:
     """Read-only diff of `objects` (in dependency order) against the site behind `reader`, then the stage-1 plan
-    rules (keel_erpnext.rules): rule refusals are added to `unsupported` and block the plan."""
+    rules (keel_erpnext.rules): rule refusals are added to `unsupported` and block the plan.
+
+    Empty site (rule R5): if the plan creates the Company and the site's setup is not complete, the plan is that one
+    item, made through the setup wizard with the `setup` answers; everything else is planned after it is applied."""
     dupes = sorted(k for k, n in Counter(o.keel_id for o in objects).items() if n > 1)
     if dupes:
         raise InvalidObjects("duplicate keel_id in implementation objects: " + ", ".join(dupes))
     items = tuple(_diff_one(step, obj, reader) for step, obj in enumerate(objects, 1))
+    boot = check_setup(items, reader, setup=setup, gap=setup_gap)
+    if isinstance(boot, Unsupported):
+        unsupported = (*unsupported, boot)
+    elif boot is not None:
+        company = next(i for i in items if i.keel_id == boot.keel_id)
+        items = (replace(company, desired=boot.desired, via=SETUP_WIZARD),)
+        unsupported = (*unsupported, boot.note)
     result = check_plan(items, reader, protected_roles=protected_roles)
     items = tuple(replace(i, via=result.via[i.keel_id]) if i.keel_id in result.via else i for i in items)
     return Plan(

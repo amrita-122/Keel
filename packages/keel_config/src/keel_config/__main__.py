@@ -132,6 +132,8 @@ def _plan(spec_path: Path, target: ScratchTarget) -> tuple[Plan, Spec]:
             requirements_hash=requirements_hash(spec),
             unsupported=mapping.unsupported,
             protected_roles=mapping.protected_roles,
+            setup=mapping.setup,
+            setup_gap=mapping.setup_gap,
         )
     return plan, spec
 
